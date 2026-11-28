@@ -112,4 +112,12 @@ tests/                       使用临时文件的自动化测试
 
 测试使用自行生成的 EPUB 和临时 SQLite 数据库，不需要下载翻译模型。仓库还附带 [GitHub Actions 配置示例](examples/github-actions.yml)，可复制到 `.github/workflows/checks.yml` 启用持续集成；它会检查 Python 语法、GTK/WebKit 导入及单元测试。通过 OAuth 或个人访问令牌提交工作流文件时，GitHub 还要求相应的工作流写入权限。若遇到问题，欢迎通过 [Issues](https://github.com/mubai670/Lingua/issues) 提供系统版本、复现步骤和错误信息。
 
-仓库包含应用代码、图标、文档和虚构示例截图，不包含期刊文件、个人译文数据库或模型权重。翻译模型及依赖遵循各自的许可；本项目暂未指定开源许可证。
+仓库包含应用代码、图标、文档和虚构示例截图，不包含期刊文件、个人译文数据库或模型权重。
+
+## 开源协议
+
+本项目采用 [MIT License](LICENSE)。翻译模型和第三方依赖遵循各自的许可证。
+
+## 支持 Lingua
+
+如果 Lingua 对你有帮助，欢迎点一个 **⭐ Star**，让更多人发现它。也欢迎提交 Issue、分享使用体验或贡献改进。
