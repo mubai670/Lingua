@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Lingua
+GenericName=双语 EPUB 阅读器
+Comment=Beyond Words, Into Worlds
+Exec=/usr/bin/lingua %F
+Icon=/usr/share/lingua/Lingua.png
+Terminal=false
+StartupNotify=true
+Categories=Office;Viewer;
+Keywords=Lingua;EPUB;English;Chinese;Translation;阅读;期刊;翻译;
+MimeType=application/epub+zip;

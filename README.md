@@ -6,11 +6,23 @@
 
 Lingua 是一款 Linux 桌面 EPUB 阅读器，面向希望边读英文原文、边看简体中文译文的读者。打开本机的电子书或杂志，译文会显示在对应原文下方。正文、译文和阅读记录都在本机处理与保存。
 
+## 下载 `.deb` 预发行版
+
+**v0.1.0-beta.1** 通过 GitHub Releases 分发。下载 `lingua-reader_0.1.0~beta1_all.deb` 和 `SHA256SUMS` 到同一目录。测试环境为 Ubuntu 22.04 amd64、WebKitGTK 4.0。[发布页和下载](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.1)
+
+如果之前通过源码安装过 Lingua，请先按指南卸载原有用户级程序，保留阅读数据和模型。[`.deb` 安装与切换指南](docs/deb-release.md)
+
+```sh
+sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0~beta1_all.deb
+```
+
+安装成功后，从桌面应用菜单启动 **Lingua**，或运行 `/usr/bin/lingua`。翻译模型需另行配置。[翻译引擎配置](docs/translation-engines.md)
+
 ![Lingua 阅读界面，含多标签、双语目录和双栏分页](docs/screenshots/reading.png)
 
 截图里的 *November Review* 和文章内容均为虚构，用于展示阅读界面。[查看欢迎页](docs/screenshots/welcome.png)
 
-## 快速开始
+## 从源码安装
 
 1. **安装系统依赖。** Lingua 使用 Python 3、GTK 3 和 WebKitGTK。Ubuntu 24.04 提供 WebKitGTK 4.1 的依赖包，整套应用在该版本上尚未经实测。Ubuntu 22.04 已使用 WebKitGTK 4.0 完成运行验证，在下列命令中将 `gir1.2-webkit2-4.1` 换成 `gir1.2-webkit2-4.0` 即可使用该组合。[Ubuntu 22.04 软件包](https://packages.ubuntu.com/jammy/gir1.2-webkit2-4.0) · [Ubuntu 24.04 软件包](https://packages.ubuntu.com/noble/gir1.2-webkit2-4.1)
 
@@ -68,6 +80,8 @@ Lingua 是一款 Linux 桌面 EPUB 阅读器，面向希望边读英文原文、
 
 ## 更新、卸载与常见问题
 
+使用 `.deb` 安装的用户可按系统软件包流程更新或卸载。[`.deb` 更新与卸载](docs/deb-release.md#更新与卸载)
+
 更新源码后重新运行安装脚本即可，翻译数据库和模型会保留：
 
 ```sh
@@ -81,7 +95,7 @@ python3 scripts/install.py
 python3 scripts/install.py --uninstall
 ```
 
-**无法启动，提示缺少 `gi` 或 `WebKit2`？** 使用系统的 `/usr/bin/python3`，并按快速开始安装 GTK/WebKitGTK 依赖。Conda 或普通虚拟环境通常无法直接加载系统的 GI 模块。可执行 `/usr/bin/python3 scripts/install.py --check` 检查依赖。
+**无法启动，提示缺少 `gi` 或 `WebKit2`？** 从源码安装时使用系统的 `/usr/bin/python3`，并参照[从源码安装](#从源码安装)中的系统依赖。Conda 或普通虚拟环境通常无法直接加载系统的 GI 模块。可执行 `/usr/bin/python3 scripts/install.py --check` 检查依赖。
 
 **打开书后没有译文？** 阅读器与模型分开安装。先完成[引擎配置](docs/translation-engines.md)，再选择对应引擎。已有缓存可以直接阅读，尚未翻译的部分需要模型可用。
 
@@ -96,9 +110,12 @@ python3 scripts/install.py --uninstall
 ```text
 issue_reader/                 GTK 宿主、EPUB 解析、翻译适配、SQLite 存储与阅读界面
 scripts/install.py            当前用户安装、依赖检查与卸载
+scripts/build-deb.py          构建 .deb 发行包
 scripts/setup-argos.py        可选 Argos 模型与依赖安装
+packaging/debian/             系统启动命令与桌面入口
 examples/hy-mt2.service       可选 Hy-MT2 systemd 用户服务示例
 examples/github-actions.yml   可选持续集成配置
+docs/deb-release.md           .deb 发布包安装与构建
 docs/translation-engines.md   翻译引擎配置说明
 tests/                       使用临时文件的自动化测试
 ```
