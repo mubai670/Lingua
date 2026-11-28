@@ -1,0 +1,35 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local reading data, books, model weights and credentials
+*.sqlite*
+*.db
+*.bak
+*.epub
+*.mobi
+*.azw*
+*.pdf
+*.argosmodel
+*.gguf
+*.safetensors
+*.bin
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+storage.json
+
+# Build outputs and editor files
+build/
+dist/
+*.egg-info/
+.DS_Store
+.idea/
+.vscode/

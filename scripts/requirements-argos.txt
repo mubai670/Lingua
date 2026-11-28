@@ -1,0 +1,4 @@
+ctranslate2==4.9.1
+opencc==1.4.2
+pysbd==0.3.4
+sentencepiece==0.2.3

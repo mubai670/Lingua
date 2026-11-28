@@ -1,0 +1,11 @@
+[Unit]
+Description=Hy-MT2-7B local translation server
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/llama-server --model %h/.local/share/hy-mt2-7b/models/Hy-MT2-7B-Q4_K_M.gguf --alias hy-mt2-7b --host 127.0.0.1 --port 8089 --ctx-size 4096 --parallel 1 --n-gpu-layers 0 --jinja
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

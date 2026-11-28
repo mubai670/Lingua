@@ -1,0 +1,2672 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Lingua</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #fbf9f4;
+  --sidebar: #f2eee5;
+  --ink: #24201e;
+  --muted: #665d55;
+  --line: #e3dbcf;
+  --accent: #a52e2a;
+  --accent-hover: #81211e;
+  --wash: #f6ebe4;
+  --sans: system-ui, "Noto Sans CJK SC", sans-serif;
+  --serif: Georgia, "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+}
+* { box-sizing: border-box; }
+body {
+  height: 100vh;
+  margin: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  font: 14px/1.5 var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+}
+button, input, select { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, select:focus-visible, summary:focus-visible,
+input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+[hidden] { display: none !important; }
+.app-chrome { min-width: 0; }
+.toolbar {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  padding: 11px 24px;
+  border-top: 4px solid var(--accent);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: grid;
+  grid-template-columns: 39px auto;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.brand-icon { width: 100%; height: auto; grid-column: 1; grid-row: 1; }
+.brand-copy { display: grid; gap: 3px; grid-column: 2; grid-row: 1; }
+.brand-slogan { color: var(--muted); font: 500 11px/1.35 var(--sans); }
+.open-button {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 12px;
+  background: transparent;
+}
+.open-button { white-space: nowrap; }
+.open-button:hover:not(:disabled) {
+  background: var(--sidebar);
+  border-color: #cbbcad;
+}
+.open-button:disabled { opacity: .6; }
+.issue-tabs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 3px 15px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sidebar);
+  scrollbar-width: thin;
+}
+.issue-tab {
+  display: flex;
+  flex: 0 0 auto;
+  max-width: min(250px, 85vw);
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.issue-tab:hover { background: #eee6db; }
+.issue-tab[data-active] {
+  border-color: #d8c1b5;
+  background: var(--paper);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.issue-tab button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.issue-tab button:focus-visible { outline-offset: -2px; }
+.issue-tab-title {
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 4px 3px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.issue-tab-title[aria-current="true"] { color: var(--ink); font-weight: 650; }
+.issue-tab .issue-tab-close {
+  flex: none;
+  width: 24px;
+  min-height: 23px;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 1;
+}
+.issue-tab-close:hover { background: var(--wash); color: var(--accent-hover); }
+.status {
+  flex: 1;
+  min-width: 0;
+  max-height: 3em;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.status[data-error="true"] { color: var(--accent-hover); }
+.engine-control, .auto-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.engine-control select {
+  max-width: 115px;
+  padding: 4px 6px;
+  border: 1px solid #cbbcad;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.engine-control select:disabled {
+  cursor: default;
+  opacity: .6;
+}
+.auto-control {
+  position: relative;
+  cursor: pointer;
+}
+.auto-control input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.switch-track {
+  order: 1;
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 12px;
+  background: #8b8179;
+}
+.switch-track::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+.auto-control input:checked + .switch-track { background: var(--accent); }
+.auto-control input:checked + .switch-track::after { left: 18px; }
+.workspace {
+  --sidebar-width: 295px;
+  --sidebar-font-size: 13px;
+  --article-scale: 1;
+  display: grid;
+  grid-template-columns: min(var(--sidebar-width), max(0px, calc(100% - 312px))) 12px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.sidebar {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sidebar);
+}
+.sidebar-divider {
+  position: relative;
+  min-height: 0;
+  border-inline: 1px solid var(--line);
+  background: #ede6dc;
+  cursor: col-resize;
+  touch-action: none;
+}
+.sidebar-divider::after {
+  position: absolute;
+  inset: 50% 3px auto;
+  height: 42px;
+  border-radius: 5px;
+  background: #ad9d8c;
+  transform: translateY(-50%);
+  content: "";
+  pointer-events: none;
+}
+.sidebar-divider:hover, .sidebar-divider:focus-visible, .sidebar-divider[data-dragging] {
+  outline: none;
+  border-color: #c28c78;
+  background: #ead9cd;
+}
+.sidebar-divider:hover::after, .sidebar-divider:focus-visible::after,
+.sidebar-divider[data-dragging]::after { background: var(--accent); }
+.sidebar-divider[aria-disabled="true"] { cursor: default; }
+.workspace[data-resizing] { cursor: col-resize; user-select: none; }
+.sidebar-header { padding: 17px 17px 12px; }
+.sidebar-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 9px;
+}
+.font-controls {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.font-controls button {
+  min-width: 22px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.font-controls button + button { border-left: 1px solid var(--line); }
+.font-controls button:hover:not(:disabled) { color: var(--ink); background: #ebe3d6; }
+.font-controls button:disabled { opacity: .48; }
+.font-controls button:focus-visible { outline-offset: -2px; }
+.reading-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.reading-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 18px 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.reading-layout-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 7px;
+  white-space: nowrap;
+}
+.reading-layout-control select {
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.reading-pagination {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.reading-pagination button {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+}
+.reading-pagination button:hover:not(:disabled) { background: var(--sidebar); }
+.reading-pagination button:disabled { opacity: .48; }
+#reading-page-counter {
+  min-width: 78px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-label {
+  margin: 0;
+  color: var(--ink);
+  font: 700 20px/1.3 var(--serif);
+  overflow-wrap: anywhere;
+}
+.issue-title {
+  overflow-wrap: anywhere;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.toc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.toc-controls button, .toc-title-jobs button {
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.toc-controls button:hover, .toc-title-jobs button:hover:not(:disabled) { background: #ebe3d6; color: var(--ink); }
+.toc-title-jobs { margin-top: 7px; }
+.toc-title-jobs button {
+  border-color: #dac1b3;
+  color: var(--accent-hover);
+}
+.toc-titles-progress {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.toc-titles-progress[data-failed="true"] { color: var(--accent-hover); }
+.contents {
+  padding: 0 13px 19px;
+}
+.toc-cover {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  margin: 0 0 6px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  text-align: left;
+  font-size: var(--sidebar-font-size);
+  font-weight: 600;
+}
+.toc-cover img { width: 22px; height: 28px; object-fit: contain; }
+.toc-cover:hover { background: #ebe3d6; }
+.toc-cover:focus-visible { outline-offset: -2px; }
+.toc-cover[aria-current="true"] {
+  color: var(--accent-hover);
+  border-left-color: var(--accent);
+  background: #f0dfd8;
+}
+.contents, .reading-pane {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  --scrollbar-track: #f1ebe1;
+}
+.reading-pane {
+  --scrollbar-track: #f6f1e9;
+  --article-width: 733px;
+  overflow-x: auto;
+}
+.reading-pane[data-paged] {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.reading-pane[data-cover] { overflow: auto; }
+.issue-cover {
+  display: grid;
+  place-items: center;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  padding: 16px;
+  margin: 0;
+  background: #f3ede3;
+}
+.issue-cover img {
+  display: block;
+  height: auto;
+  box-shadow: 0 5px 18px #3c261e22;
+}
+.issue-cover p { color: var(--muted); }
+.cover-footer {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 43px;
+  padding: 5px 18px;
+  border-top: 1px solid var(--line);
+}
+.cover-footer p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 15px/1.4 var(--serif);
+}
+.cover-footer .open-button {
+  flex: none;
+  padding: 4px 10px;
+  color: var(--accent-hover);
+  font-size: 13px;
+}
+.contents::-webkit-scrollbar, .reading-pane::-webkit-scrollbar, .review-comparison::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+  background: var(--scrollbar-track);
+}
+.contents::-webkit-scrollbar-track, .reading-pane::-webkit-scrollbar-track, .review-comparison::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+.contents::-webkit-scrollbar-thumb, .reading-pane::-webkit-scrollbar-thumb, .review-comparison::-webkit-scrollbar-thumb {
+  min-width: 36px;
+  min-height: 36px;
+  border: 2px solid var(--scrollbar-track);
+  border-radius: 8px;
+  background: #aa9c8c;
+}
+.reading-pane::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
+.contents::-webkit-scrollbar-thumb:hover, .reading-pane::-webkit-scrollbar-thumb:hover, .review-comparison::-webkit-scrollbar-thumb:hover {
+  background: #8e7b6c;
+}
+.toc-topic, .toc-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px 9px 9px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--sidebar-font-size);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.toc-topic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  list-style: none;
+}
+.toc-topic::-webkit-details-marker { display: none; }
+.toc-topic::after {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 3px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  color: var(--muted);
+  transform: rotate(-45deg);
+  content: "";
+}
+.toc-section[open] > .toc-topic::after {
+  color: var(--accent);
+  transform: translateY(-2px) rotate(45deg);
+}
+.toc-topic-label { min-width: 0; }
+.toc-topic-translation, .toc-topic-status {
+  margin-inline-start: 3px;
+  color: var(--muted);
+  font-size: calc(var(--sidebar-font-size) - 1px);
+  font-weight: 500;
+}
+.toc-topic-status[data-state="error"] { color: var(--accent-hover); }
+.toc-section-retry {
+  margin: 0 0 6px 6px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+}
+.toc-section-retry:hover { background: #ebe3d6; }
+.toc-articles {
+  margin: 0 2px 7px 12px;
+  border-left: 1px solid var(--line);
+}
+.toc-item {
+  display: block;
+  padding: 7px 8px 7px 9px;
+  border-left: 2px solid transparent;
+  font-weight: 500;
+}
+.toc-item-original, .toc-item-translation, .toc-item-translation-status { display: block; }
+.toc-item-translation {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: calc(var(--sidebar-font-size) - 1px);
+  line-height: 1.45;
+}
+.toc-item-translation-status {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.toc-item-translation-status[data-state="error"] { color: var(--accent-hover); }
+.toc-topic:hover, .toc-item:hover { background: #ebe3d6; }
+.toc-topic:focus-visible, .toc-item:focus-visible { outline-offset: -2px; }
+.toc-item[aria-current="true"] {
+  background: #f0dfd8;
+  border-left-color: var(--accent);
+  color: var(--accent-hover);
+}
+.toc-item[aria-current="true"] .toc-item-translation { color: inherit; }
+.reading-stage {
+  position: relative;
+  width: max(100%, calc(var(--article-width) * var(--article-scale) + 36px));
+  overflow: hidden;
+  overflow: clip;
+}
+.reading-column {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--article-width);
+  padding: 38px 0 56px;
+  transform: translateX(-50%) scale(var(--article-scale));
+  transform-origin: top center;
+}
+.article-header {
+  margin-bottom: 25px;
+  padding-bottom: 19px;
+  border-bottom: 1px solid var(--line);
+}
+.article-section {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.article-title {
+  margin: 0;
+  font: 700 clamp(31px, 4vw, 50px)/1.08 var(--serif);
+  letter-spacing: -.026em;
+  overflow-wrap: anywhere;
+}
+.article-subtitle {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font: 400 clamp(16px, 2.2vw, 22px)/1.4 var(--serif);
+  overflow-wrap: anywhere;
+}
+.article-block { margin: 0 0 16px; }
+.original {
+  margin: 0;
+  font: 400 18px/1.65 var(--serif);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+h2.original {
+  margin-top: 25px;
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.24;
+}
+blockquote.original {
+  padding: 0 0 0 18px;
+  border-left: 2px solid #c9b4a5;
+}
+.caption {
+  color: var(--muted);
+  font: 400 13px/1.55 var(--sans);
+}
+.list-entry { margin-left: 1em; }
+.rule { border: none; border-top: 1px solid var(--line); margin: 24px 0; }
+.book-image {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  max-height: 490px;
+  margin: 0 auto;
+  object-fit: contain;
+  color: var(--muted);
+}
+.book-image.cover { max-height: min(615px, 76vh); }
+figure.article-block { margin-bottom: 20px; }
+figure .caption { margin-top: 7px; }
+.translation-panel {
+  margin-top: 7px;
+  font-family: var(--sans);
+}
+.translation-panel[data-state="idle"] { margin-top: 2px; }
+.translate-button {
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  padding: 3px 5px;
+  margin: 0 0 0 -5px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.translate-button:hover { background: var(--wash); }
+.translation-card {
+  padding: 10px 15px 11px;
+  background: var(--wash);
+  border-left: 2px solid #c36a58;
+  border-radius: 0 4px 4px 0;
+}
+.translation-state {
+  margin: 0;
+  color: var(--accent-hover);
+  font-size: 11px;
+  font-weight: 600;
+}
+.translation-text {
+  margin: 3px 0 0;
+  font-size: 16px;
+  line-height: 1.67;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.translation-panel[data-state="error"] .translation-text {
+  font-size: 13px;
+  color: var(--muted);
+}
+.translation-card .translate-button { margin-top: 4px; }
+.translation-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 3px;
+}
+.translation-review-actions .translate-button { margin-top: 0; }
+.translation-review-actions .translate-button:disabled { color: var(--muted); opacity: .7; }
+.translation-review-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.translation-review-note[data-status="error"] { color: var(--accent-hover); }
+.translation-review-dialog {
+  width: min(850px, calc(100% - 32px));
+  max-height: min(86vh, 760px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 16px 44px #2d241e44;
+}
+.translation-review-dialog[open] { display: flex; flex-direction: column; }
+.translation-review-dialog::backdrop { background: #24201e66; }
+.translation-review-dialog header,
+.translation-review-dialog footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 18px;
+}
+.translation-review-dialog header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.translation-review-dialog footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.translation-review-dialog h2 {
+  margin: 0;
+  font: 700 20px/1.3 var(--serif);
+}
+.translation-review-dialog button {
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+}
+.translation-review-dialog button:hover:not(:disabled) { background: var(--sidebar); }
+.translation-review-dialog button:disabled { opacity: .55; }
+.translation-review-dialog button.review-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.translation-review-dialog button.review-primary:hover:not(:disabled) { background: var(--accent-hover); }
+.review-comparison {
+  --scrollbar-track: var(--paper);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.review-version { min-width: 0; padding: 16px 18px 20px; }
+.review-source {
+  grid-column: 1 / -1;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.review-source summary { cursor: pointer; font-size: 12px; }
+.review-source .review-text { margin-top: 8px; color: var(--ink); }
+.review-version + .review-version { border-left: 1px solid var(--line); }
+.review-version h3 {
+  margin: 0 0 7px;
+  color: var(--accent-hover);
+  font-size: 13px;
+}
+.review-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#review-dialog-status {
+  flex: 1 1 135px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+#review-dialog-status[data-error="true"] { color: var(--accent-hover); }
+@media (max-width: 620px) {
+  .review-comparison { grid-template-columns: minmax(0, 1fr); }
+  .review-version + .review-version { border-left: 0; border-top: 1px solid var(--line); }
+}
+.headline-panel .translation-card {
+  background: none;
+  border-left: 0;
+  padding: 0;
+}
+.headline-panel .translation-text { margin-top: 0; }
+.title-panel .translation-text {
+  color: var(--accent-hover);
+  font: 700 clamp(22px, 3vw, 34px)/1.32 var(--serif);
+}
+.subtitle-panel .translation-text { color: var(--muted); }
+.headline-panel[data-state="done"] .translation-state { display: none; }
+.reading-column[data-layout="columns"] {
+  top: 12px;
+  left: 18px;
+  padding: 0;
+  transform: scale(var(--article-scale));
+  transform-origin: top left;
+}
+.reading-column[data-layout="columns"] .article-body {
+  height: var(--column-height);
+  column-count: 2;
+  column-gap: var(--column-gap);
+  column-rule: 1px solid var(--line);
+  column-fill: auto;
+  orphans: 2;
+  widows: 2;
+}
+.reading-column[data-layout="columns"] figure.article-block {
+  -webkit-column-break-inside: avoid;
+  break-inside: avoid-column;
+}
+.reading-column[data-layout="columns"] .article-block:has(> h2) {
+  break-after: avoid-column;
+}
+.reading-column[data-layout="columns"] .article-header {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+}
+.reading-column[data-layout="columns"] .article-title {
+  font-size: clamp(25px, 3vw, 38px);
+}
+.reading-column[data-layout="columns"] .book-image {
+  max-height: min(490px, calc(var(--column-height) * .75));
+}
+.empty-state {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 100%;
+  padding: 36px;
+}
+.empty-state h1 {
+  margin: 0 0 5px;
+  font: 700 38px/1.1 var(--serif);
+}
+.empty-state p { margin: 0 0 18px; color: var(--muted); text-wrap: balance; }
+.empty-state .empty-slogan { margin-bottom: 21px; }
+.empty-icon {
+  display: block;
+  width: 100px;
+  height: auto;
+  margin: 0 auto 10px;
+}
+.empty-state .open-button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  padding: 8px 16px;
+}
+.empty-state .open-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+@media (max-width: 780px) {
+  .brand-slogan { display: none; }
+}
+@media (max-width: 740px) {
+  .toolbar { gap: 12px; padding-inline: 15px; }
+  .brand { grid-template-columns: 34px auto; }
+  .sidebar-header { padding-inline: 12px; }
+  .contents { padding-inline: 8px; }
+  .reading-column { padding-top: 24px; }
+}
+@media (max-width: 560px) {
+  .toolbar { flex-wrap: wrap; gap: 8px 12px; }
+  .status:not(:empty) { order: 1; flex-basis: 100%; }
+  .status:empty { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="app-chrome">
+<header class="toolbar">
+  <div class="brand" lang="en" title="Lingua — Beyond Words, Into Worlds">
+    <img class="brand-icon" alt="" hidden>
+    <div class="brand-copy">
+      <span>Lingua</span>
+      <span class="brand-slogan">Beyond Words, Into Worlds</span>
+    </div>
+  </div>
+  <button id="open-book" class="open-button" type="button">打开 EPUB</button>
+  <button id="storage-settings" class="open-button" type="button">存储位置</button>
+  <div id="app-status" class="status" role="status" aria-live="polite"></div>
+  <label class="engine-control">
+    <span>翻译引擎</span>
+    <select id="translation-engine" disabled>
+      <option value="hy" selected>Hy‑MT2 7B</option>
+      <option value="argos">Argos</option>
+    </select>
+  </label>
+  <label class="auto-control">
+    <input id="auto-translate" type="checkbox" role="switch" checked>
+    <span class="switch-track" aria-hidden="true"></span>
+    <span>自动翻译</span>
+  </label>
+</header>
+<nav class="issue-tabs" id="issue-tabs" aria-label="已打开的期刊" hidden></nav>
+</div>
+<div class="workspace" id="workspace">
+  <aside class="sidebar" id="sidebar">
+    <header class="sidebar-header">
+      <p class="issue-title" id="issue-title" hidden></p>
+      <div class="sidebar-heading">
+        <h2 class="sidebar-label" id="toc-label">全部栏目</h2>
+        <div class="font-controls" role="group" aria-label="侧栏字号">
+          <button id="sidebar-font-minus" type="button" aria-label="减小侧栏字号">−</button>
+          <button id="sidebar-font-size" type="button" aria-label="恢复默认侧栏字号" title="恢复默认侧栏字号">13</button>
+          <button id="sidebar-font-plus" type="button" aria-label="增大侧栏字号">+</button>
+        </div>
+      </div>
+      <div class="toc-controls" id="toc-controls" hidden>
+        <button id="toc-expand-all" type="button" aria-controls="contents">展开全部</button>
+        <button id="toc-collapse-all" type="button" aria-controls="contents">折叠全部</button>
+      </div>
+      <div class="toc-title-jobs" id="toc-title-jobs" hidden>
+        <button id="toc-translate-all-titles" type="button">翻译全部标题</button>
+        <button id="toc-cancel-all-titles" type="button" hidden>停止翻译</button>
+        <p class="toc-titles-progress" id="toc-titles-progress" role="status" hidden></p>
+      </div>
+    </header>
+    <nav class="contents" id="contents" aria-labelledby="toc-label">
+      <button class="toc-cover" data-cover id="toc-cover" type="button" hidden>
+        <img id="cover-thumbnail" alt="">
+        <span>Cover 封面</span>
+      </button>
+    </nav>
+  </aside>
+  <div class="sidebar-divider" id="sidebar-divider" role="separator" tabindex="0"
+       aria-label="侧栏宽度" aria-orientation="vertical" aria-controls="sidebar"
+       aria-valuemin="200" aria-valuemax="560" aria-valuenow="295"
+       title="拖动或使用方向键调整侧栏宽度"></div>
+  <div class="reading-panel" id="reading-panel">
+    <div class="reading-controls">
+      <label class="reading-layout-control">
+        <span>版式</span>
+        <select id="reading-layout">
+          <option value="stacked">单栏</option>
+          <option value="columns" selected>双栏</option>
+        </select>
+      </label>
+      <span id="body-zoom-label">正文缩放</span>
+      <div class="font-controls" role="group" aria-labelledby="body-zoom-label">
+        <button id="body-font-minus" type="button" aria-label="缩小正文">−</button>
+        <button id="body-font-size" type="button" aria-label="恢复正文缩放至100%" title="恢复正文缩放至100%">100%</button>
+        <button id="body-font-plus" type="button" aria-label="放大正文">+</button>
+      </div>
+    </div>
+    <main class="reading-pane" id="reading-pane" tabindex="0" aria-label="正在阅读的文章">
+      <div class="empty-state" id="empty-state">
+        <div>
+          <img class="empty-icon" alt="" hidden>
+          <h1 lang="en">Lingua</h1>
+          <p class="empty-slogan" lang="en">Beyond Words, Into Worlds</p>
+          <p>选择本机的 EPUB 文件，边读原文边看中文译文。</p>
+          <button id="open-empty" class="open-button" type="button">选择 EPUB 文件</button>
+        </div>
+      </div>
+      <figure class="issue-cover" id="issue-cover" aria-labelledby="cover-title" hidden>
+        <img id="cover-image" alt="" hidden>
+        <p id="cover-error" role="status" hidden>无法显示此封面</p>
+      </figure>
+      <div class="reading-stage" id="reading-stage" hidden>
+        <article class="reading-column" id="article" data-layout="columns"></article>
+      </div>
+    </main>
+    <footer class="cover-footer" id="cover-footer" hidden>
+      <p id="cover-title"></p>
+      <button id="read-article" class="open-button" type="button">开始阅读</button>
+    </footer>
+    <nav class="reading-pagination" id="reading-pagination" aria-label="正文翻页" hidden>
+      <button id="reading-page-prev" type="button" title="上一页（← 或 Page Up）">上一页</button>
+      <span id="reading-page-counter" role="status" aria-live="polite">第 1 / 1 页</span>
+      <button id="reading-page-next" type="button" title="下一页（→、空格或 Page Down）">下一页</button>
+    </nav>
+  </div>
+</div>
+<dialog class="translation-review-dialog" id="translation-review-dialog" aria-labelledby="review-title">
+  <header>
+    <h2 id="review-title">比较译文</h2>
+    <button id="review-close" type="button" autofocus>关闭</button>
+  </header>
+  <div class="review-comparison" id="review-comparison" tabindex="0" aria-label="两版译文">
+    <details class="review-source" id="review-source">
+      <summary>查看英文原文</summary>
+      <p class="review-text" id="review-source-text" lang="en"></p>
+    </details>
+    <section class="review-version">
+      <h3 id="review-current-label">当前译文</h3>
+      <p class="review-text" id="review-current-text" lang="zh-CN"></p>
+    </section>
+    <section class="review-version">
+      <h3 id="review-alternate-label">新译文</h3>
+      <p class="review-text" id="review-alternate-text" lang="zh-CN"></p>
+    </section>
+  </div>
+  <footer>
+    <p id="review-dialog-status" role="status" hidden></p>
+    <button id="review-keep" type="button">保留原译文</button>
+    <button class="review-primary" id="review-accept" type="button">采用新译文</button>
+  </footer>
+</dialog>
+<script>
+"use strict";
+
+const contents = document.getElementById("contents");
+const issueTitle = document.getElementById("issue-title");
+const coverEntry = document.getElementById("toc-cover");
+const coverThumbnail = document.getElementById("cover-thumbnail");
+const issueCover = document.getElementById("issue-cover");
+const coverImage = document.getElementById("cover-image");
+const coverError = document.getElementById("cover-error");
+const coverFooter = document.getElementById("cover-footer");
+const coverTitle = document.getElementById("cover-title");
+const readArticle = document.getElementById("read-article");
+const bodyZoomLabel = document.getElementById("body-zoom-label");
+const tocControls = document.getElementById("toc-controls");
+const workspace = document.getElementById("workspace");
+const sidebar = document.getElementById("sidebar");
+const sidebarDivider = document.getElementById("sidebar-divider");
+const readingPanel = document.getElementById("reading-panel");
+const readingLayoutSelect = document.getElementById("reading-layout");
+const titleJobs = document.getElementById("toc-title-jobs");
+const translateAllTitles = document.getElementById("toc-translate-all-titles");
+const cancelAllTitles = document.getElementById("toc-cancel-all-titles");
+const titlesProgress = document.getElementById("toc-titles-progress");
+const pane = document.getElementById("reading-pane");
+const readingStage = document.getElementById("reading-stage");
+const pagination = document.getElementById("reading-pagination");
+const previousPage = document.getElementById("reading-page-prev");
+const nextPage = document.getElementById("reading-page-next");
+const pageCounter = document.getElementById("reading-page-counter");
+const articleView = document.getElementById("article");
+const reviewDialog = document.getElementById("translation-review-dialog");
+const reviewTitle = document.getElementById("review-title");
+const reviewComparison = document.getElementById("review-comparison");
+const reviewSource = document.getElementById("review-source");
+const reviewSourceText = document.getElementById("review-source-text");
+const reviewCurrentLabel = document.getElementById("review-current-label");
+const reviewCurrentText = document.getElementById("review-current-text");
+const reviewAlternateLabel = document.getElementById("review-alternate-label");
+const reviewAlternateText = document.getElementById("review-alternate-text");
+const reviewDialogStatus = document.getElementById("review-dialog-status");
+const reviewKeep = document.getElementById("review-keep");
+const reviewAccept = document.getElementById("review-accept");
+const emptyState = document.getElementById("empty-state");
+const brandIcons = document.querySelectorAll(".brand-icon, .empty-icon");
+const statusView = document.getElementById("app-status");
+const issueTabs = document.getElementById("issue-tabs");
+const storageSettings = document.getElementById("storage-settings");
+const engineSelect = document.getElementById("translation-engine");
+const autoToggle = document.getElementById("auto-translate");
+const openButtons = [document.getElementById("open-book"), document.getElementById("open-empty")];
+const appearanceLimits = {
+  sidebarWidth: { initial: 295, min: 200, max: 560 },
+  sidebarFontSize: { initial: 13, min: 11, max: 24 },
+  bodyZoom: { initial: 100, min: 50, max: 250 },
+};
+const fontControls = [
+  { key: "sidebarFontSize", prefix: "sidebar", step: 1, suffix: "" },
+  { key: "bodyZoom", prefix: "body", step: 10, suffix: "%" },
+].map(({ key, prefix, step, suffix }) => ({
+  key,
+  step,
+  suffix,
+  minus: document.getElementById(`${prefix}-font-minus`),
+  size: document.getElementById(`${prefix}-font-size`),
+  plus: document.getElementById(`${prefix}-font-plus`),
+}));
+const sectionNames = new Map([
+  ["the world this week", "本周全球要闻"],
+  ["the world ahead", "全球展望"],
+  ["leaders", "社论"],
+  ["letters", "读者来信"],
+  ["by invitation", "特约评论"],
+  ["briefing", "专题报道"],
+  ["special report", "特别报道"],
+  ["asia", "亚洲"],
+  ["china", "中国"],
+  ["united states", "美国"],
+  ["the americas", "美洲"],
+  ["middle east & africa", "中东与非洲"],
+  ["europe", "欧洲"],
+  ["britain", "英国"],
+  ["international", "国际"],
+  ["business", "商业"],
+  ["finance & economics", "金融与经济"],
+  ["science & technology", "科学与技术"],
+  ["culture", "文化"],
+  ["economic & financial indicators", "经济与金融指标"],
+  ["obituary", "讣告"],
+]);
+
+let activeIssue = null;
+let activeRevision = 0;
+let activeTab = null;
+let tabItems = [];
+let activeArticle = null;
+let activeEngine = engineSelect.value;
+let requestedEngine = null;
+let engineReady = false;
+let appLoading = false;
+let awaitingEngineArticle = false;
+let isRendered = false;
+let showingCover = false;
+let coverZoom = 100;
+let sidebarItems = [];
+let sidebarSections = new Map();
+let translationBlocks = new Map();
+let visibleTimer = 0;
+let progressTimer = 0;
+let visibleKey = "";
+let translationFrame = 0;
+const incomingTranslations = new Map();
+const incomingReviews = new Map();
+let openReview = null;
+let restoringReviewFocus = false;
+let appearance = {
+  ...Object.fromEntries(Object.entries(appearanceLimits).map(([key, limit]) => [key, limit.initial])),
+  readingLayout: "columns",
+};
+let appearanceLoaded = false;
+let appearanceDirty = false;
+let appearanceSaveTimer = 0;
+let readingPage = 0;
+let readingPageCount = 1;
+let pageAnchor = null;
+let lastWheelPulse = -Infinity;
+let lastPageWheel = -Infinity;
+let resizePointer = null;
+let titlesRunning = false;
+let titlesStopping = false;
+
+function send(action, fields = {}) {
+  const bridge = window.webkit?.messageHandlers?.reader;
+  if (bridge) bridge.postMessage(JSON.stringify({ action, ...fields, issue: activeIssue, revision: activeRevision }));
+}
+
+function element(tagName, className, value) {
+  const node = document.createElement(tagName);
+  if (className) node.className = className;
+  if (typeof value === "string") node.textContent = value;
+  return node;
+}
+
+function sectionLabel(tagName, className, original) {
+  const translated = sectionNames.get(original.trim().toLowerCase());
+  const label = element(tagName, className, translated || original);
+  if (translated) label.title = original;
+  return label;
+}
+
+function showContentsTranslation(index, translated) {
+  const item = sidebarItems[index];
+  if (!item || typeof translated !== "string") return;
+  setLabelTranslation(item, translated);
+}
+
+function setLabelTranslation(record, translated) {
+  const value = typeof translated === "string" ? translated.trim() : "";
+  record.translation.textContent = value === record.title.trim() ? "" : value;
+  record.translation.hidden = !record.translation.textContent;
+}
+
+function visibleAnchor(region, candidates) {
+  const viewport = region.getBoundingClientRect();
+  const bottom = viewport.top + region.clientHeight;
+  for (const node of candidates) {
+    const bounds = node.getBoundingClientRect();
+    if (bounds.height && bounds.bottom > viewport.top && bounds.top < bottom) {
+      return { node, delta: bounds.top - viewport.top };
+    }
+  }
+  return null;
+}
+
+function characterRect(text, offset) {
+  if (offset < 0 || offset >= text.length) return null;
+  const range = document.createRange();
+  range.setStart(text, offset);
+  range.setEnd(text, offset + 1);
+  return Array.from(range.getClientRects()).find(rect => rect.width && rect.height) || null;
+}
+
+function anchorRect(anchor) {
+  if (Number.isInteger(anchor.textOffset) && anchor.part) {
+    const host = anchor.part === "translation"
+      ? anchor.node.querySelector(".translation-text:not([hidden])")
+      : anchor.node.querySelector(".original, .article-title, .article-subtitle");
+    const text = host?.firstChild;
+    if (text?.nodeType === Node.TEXT_NODE && text.length) {
+      const offset = Math.min(anchor.textOffset, text.length - 1);
+      for (let distance = 0; distance < 8; distance++) {
+        const rect = characterRect(text, offset + distance);
+        if (rect) return rect;
+      }
+    }
+  }
+  const rects = anchor.node.getClientRects();
+  return rects[Math.min(anchor.fragment ?? 0, rects.length - 1)] || anchor.node.getBoundingClientRect();
+}
+
+function restoreAnchor(region, anchor) {
+  const bounds = anchorRect(anchor);
+  const delta = Math.max(anchor.delta, 1 - bounds.height);
+  region.scrollTop += bounds.top - region.getBoundingClientRect().top - delta;
+}
+
+function sidebarAnchor() {
+  return visibleAnchor(contents, contents.querySelectorAll(".toc-cover:not([hidden]), .toc-topic, .toc-section[open] .toc-item"));
+}
+
+function sidebarMaximum() {
+  return Math.max(0, Math.min(appearanceLimits.sidebarWidth.max, workspace.clientWidth - sidebarDivider.offsetWidth - 300));
+}
+
+function updateDivider() {
+  const max = sidebarMaximum();
+  const min = appearanceLimits.sidebarWidth.min;
+  sidebarDivider.setAttribute("aria-valuemin", Math.min(min, max));
+  sidebarDivider.setAttribute("aria-valuemax", max);
+  sidebarDivider.setAttribute("aria-valuenow", Math.round(sidebar.getBoundingClientRect().width));
+  sidebarDivider.setAttribute("aria-disabled", String(max <= min));
+}
+
+function saveAppearance() {
+  clearTimeout(appearanceSaveTimer);
+  if (!appearanceDirty) return;
+  appearanceDirty = false;
+  send("appearance", { preferences: appearance });
+}
+
+function isPaged() {
+  return appearance.readingLayout === "columns";
+}
+
+function updatePageNavigation() {
+  pageCounter.textContent = `第 ${readingPage + 1} / ${readingPageCount} 页`;
+  previousPage.disabled = readingPage === 0;
+  nextPage.disabled = readingPage >= readingPageCount - 1;
+}
+
+function syncReadingStageHeight() {
+  if (readingStage.hidden) return;
+  if (!isPaged()) {
+    readingStage.style.height = `${Math.ceil(articleView.getBoundingClientRect().height)}px`;
+    return;
+  }
+  const width = pane.clientWidth;
+  let right = -Infinity;
+  for (const node of articleView.querySelectorAll("[data-block]")) {
+    for (const rect of node.getClientRects()) {
+      if (rect.width && rect.height) right = Math.max(right, rect.right);
+    }
+  }
+  const extent = right - (articleView.getBoundingClientRect().left - 18);
+  readingPageCount = Math.max(1, Math.ceil(extent / Math.max(1, width)));
+  readingStage.style.width = `${readingPageCount * width}px`;
+  readingStage.style.height = `${pane.clientHeight}px`;
+  readingPage = Math.min(readingPage, readingPageCount - 1);
+  updatePageNavigation();
+}
+
+function fitReadingColumn() {
+  const paged = !showingCover && isPaged();
+  pane.toggleAttribute("data-paged", paged);
+  pagination.hidden = !paged || readingStage.hidden;
+  if (showingCover) {
+    fitCoverImage();
+    return;
+  }
+  let width;
+  if (paged) {
+    const scale = appearance.bodyZoom / 100;
+    width = Math.max(1, (pane.clientWidth - 36) / scale);
+    pane.style.setProperty("--column-height", `${Math.max(1, (pane.clientHeight - 24) / scale)}px`);
+    pane.style.setProperty("--column-gap", `${36 / scale}px`);
+  } else {
+    const gutters = window.matchMedia("(max-width: 740px)").matches ? 36 : 82;
+    width = Math.max(1, Math.min(733, pane.clientWidth - gutters));
+    readingStage.style.removeProperty("width");
+  }
+  pane.style.setProperty("--article-width", `${width}px`);
+  syncReadingStageHeight();
+}
+
+function goToReadingPage(page, anchor = null) {
+  readingPage = Math.min(Math.max(0, page), readingPageCount - 1);
+  pane.scrollTop = 0;
+  pane.scrollLeft = readingPage * pane.clientWidth;
+  updatePageNavigation();
+  pageAnchor = anchor || readingAnchor();
+  scheduleVisible();
+}
+
+function pageForRect(rect) {
+  const x = rect.left - (articleView.getBoundingClientRect().left - 18);
+  return Math.floor(Math.max(0, x) / Math.max(1, pane.clientWidth));
+}
+
+function restorePagedAnchor(anchor) {
+  goToReadingPage(anchor ? pageForRect(anchorRect(anchor)) : readingPage, anchor);
+}
+
+previousPage.addEventListener("click", () => goToReadingPage(readingPage - 1));
+nextPage.addEventListener("click", () => goToReadingPage(readingPage + 1));
+
+function captureZoomPoint(pointer) {
+  if (readingStage.hidden) return null;
+  const viewport = pane.getBoundingClientRect();
+  const page = articleView.getBoundingClientRect();
+  const inPane = pointer && pointer.x >= viewport.left && pointer.x < viewport.left + pane.clientWidth
+    && pointer.y >= viewport.top && pointer.y < viewport.top + pane.clientHeight;
+  const x = inPane ? pointer.x : viewport.left + 18;
+  return {
+    x, xFraction: (x - page.left) / page.width,
+    alignStart: !inPane && pane.scrollLeft === 0,
+    y: inPane ? pointer.y : null,
+    pageY: inPane ? pointer.y - page.top : 0,
+  };
+}
+
+function updateFontControls() {
+  for (const { key, suffix, minus, size, plus } of fontControls) {
+    const value = showingCover && key === "bodyZoom" ? coverZoom : appearance[key];
+    size.textContent = `${value}${suffix}`;
+    minus.disabled = value === appearanceLimits[key].min;
+    plus.disabled = value === appearanceLimits[key].max;
+  }
+}
+
+function applyAppearance(values, persist = false, pointer = null) {
+  const next = { ...appearance };
+  for (const [key, { min, max }] of Object.entries(appearanceLimits)) {
+    if (Number.isFinite(values[key])) next[key] = Math.min(max, Math.max(min, Math.round(values[key])));
+  }
+  if (["columns", "stacked"].includes(values.readingLayout)) next.readingLayout = values.readingLayout;
+  if (Object.keys(next).every(key => next[key] === appearance[key])) return;
+  const directoryAnchor = sidebarAnchor();
+  const wasPaged = isPaged();
+  const articleAnchor = wasPaged && !pointer ? pageAnchor || readingAnchor() : readingAnchor(wasPaged ? pointer : null);
+  const zoomRatio = next.bodyZoom / appearance.bodyZoom;
+  const zoomPoint = !wasPaged && next.readingLayout === "stacked" && zoomRatio !== 1 ? captureZoomPoint(pointer) : null;
+  const layoutChanged = next.readingLayout !== appearance.readingLayout;
+  const readingAtTop = pane.scrollTop === 0;
+  appearance = next;
+  workspace.style.setProperty("--sidebar-width", `${next.sidebarWidth}px`);
+  workspace.style.setProperty("--sidebar-font-size", `${next.sidebarFontSize}px`);
+  workspace.style.setProperty("--article-scale", next.bodyZoom / 100);
+  articleView.dataset.layout = next.readingLayout;
+  readingLayoutSelect.value = next.readingLayout;
+  updateFontControls();
+  updateDivider();
+  fitReadingColumn();
+  if (directoryAnchor) restoreAnchor(contents, directoryAnchor);
+  if (isPaged() && !readingStage.hidden) {
+    restorePagedAnchor(articleAnchor);
+  } else if (wasPaged && !showingCover) {
+    pane.scrollLeft = 0;
+    if (articleAnchor) restoreAnchor(pane, articleAnchor);
+  } else if (zoomPoint) {
+    const page = articleView.getBoundingClientRect();
+    if (zoomPoint.alignStart) pane.scrollLeft = 0;
+    else pane.scrollLeft += page.left + page.width * zoomPoint.xFraction - zoomPoint.x;
+    if (zoomPoint.y !== null) pane.scrollTop += page.top + zoomPoint.pageY * zoomRatio - zoomPoint.y;
+  }
+  if (!isPaged() && !wasPaged && articleAnchor && zoomPoint?.y == null && !readingAtTop) {
+    const delta = articleAnchor.delta < 0 ? articleAnchor.delta * zoomRatio : articleAnchor.delta;
+    restoreAnchor(pane, { ...articleAnchor, delta });
+    if (layoutChanged) revealReadingAnchor(articleAnchor);
+  }
+  scheduleVisible();
+  if (persist) {
+    appearanceDirty = true;
+    clearTimeout(appearanceSaveTimer);
+    appearanceSaveTimer = setTimeout(saveAppearance, 220);
+  }
+}
+
+readingLayoutSelect.addEventListener("change", () => {
+  applyAppearance({ readingLayout: readingLayoutSelect.value }, true);
+});
+
+function resizeSidebar(width) {
+  const max = sidebarMaximum();
+  const min = appearanceLimits.sidebarWidth.min;
+  if (max <= min) return;
+  const next = Math.round(Math.max(min, Math.min(max, width)));
+  if (next !== Math.round(sidebar.getBoundingClientRect().width)) {
+    applyAppearance({ sidebarWidth: next }, true);
+  }
+}
+
+sidebarDivider.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || resizePointer || sidebarMaximum() <= appearanceLimits.sidebarWidth.min) return;
+  event.preventDefault();
+  sidebarDivider.focus({ preventScroll: true });
+  resizePointer = { id: event.pointerId, x: event.clientX, width: sidebar.getBoundingClientRect().width };
+  workspace.dataset.resizing = "";
+  sidebarDivider.dataset.dragging = "";
+  if (event.isTrusted) sidebarDivider.setPointerCapture(event.pointerId);
+});
+document.addEventListener("pointermove", event => {
+  if (resizePointer?.id === event.pointerId) resizeSidebar(resizePointer.width + event.clientX - resizePointer.x);
+});
+function finishResize(event) {
+  if (resizePointer?.id !== event.pointerId) return;
+  resizePointer = null;
+  delete workspace.dataset.resizing;
+  delete sidebarDivider.dataset.dragging;
+}
+document.addEventListener("pointerup", finishResize);
+document.addEventListener("pointercancel", finishResize);
+sidebarDivider.addEventListener("lostpointercapture", finishResize);
+sidebarDivider.addEventListener("keydown", event => {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const step = event.shiftKey ? 32 : 12;
+  const width = sidebar.getBoundingClientRect().width;
+  const targets = {
+    ArrowLeft: width - step,
+    ArrowRight: width + step,
+    Home: appearanceLimits.sidebarWidth.min,
+    End: sidebarMaximum(),
+  };
+  resizeSidebar(targets[event.key]);
+});
+
+function adjustSize(key, step, pointer = null) {
+  if (showingCover && key === "bodyZoom") zoomCover(coverZoom + step, pointer);
+  else applyAppearance({ [key]: appearance[key] + step }, true, pointer);
+}
+for (const { key, step, minus, size, plus } of fontControls) {
+  minus.addEventListener("click", () => adjustSize(key, -step));
+  size.addEventListener("click", () => {
+    if (showingCover && key === "bodyZoom") zoomCover(appearanceLimits.bodyZoom.initial);
+    else applyAppearance({ [key]: appearanceLimits[key].initial }, true);
+  });
+  plus.addEventListener("click", () => adjustSize(key, step));
+}
+document.addEventListener("wheel", event => {
+  if (!(event.target instanceof Element)) return;
+  if (reviewDialog.open) {
+    if (event.ctrlKey) event.preventDefault();
+    return;
+  }
+  if (event.ctrlKey) {
+    event.preventDefault();
+    if (!event.deltaY) return;
+    const direction = -Math.sign(event.deltaY);
+    if (sidebar.contains(event.target)) {
+      adjustSize("sidebarFontSize", direction);
+    } else if (readingPanel.contains(event.target)) {
+      adjustSize("bodyZoom", direction * 10, { x: event.clientX, y: event.clientY });
+    }
+    return;
+  }
+  if (!isPaged() || !isRendered || !pane.contains(event.target)) return;
+  event.preventDefault();
+  const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+  if (delta) {
+    const now = performance.now();
+    if (now - lastWheelPulse > 125 && now - lastPageWheel > 240) {
+      goToReadingPage(readingPage + Math.sign(delta));
+      lastPageWheel = now;
+    }
+    lastWheelPulse = now;
+  }
+}, { passive: false });
+
+document.addEventListener("keydown", event => {
+  if (reviewDialog.open || !isPaged() || !isRendered || event.defaultPrevented ||
+      event.ctrlKey || event.altKey || event.metaKey) return;
+  if (!(event.target instanceof Element) || sidebar.contains(event.target) ||
+      event.target.closest("button, select, input, textarea, [contenteditable], #sidebar-divider")) return;
+  const directions = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1, " ": event.shiftKey ? -1 : 1 };
+  const direction = directions[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  if (!event.repeat) goToReadingPage(readingPage + direction);
+});
+
+function setAllSections(expanded) {
+  const anchor = sidebarAnchor();
+  for (const section of sidebarSections.values()) section.group.open = expanded;
+  if (!anchor) return;
+  const group = anchor.node.closest(".toc-section");
+  if (!expanded && group && !anchor.node.matches(".toc-topic")) {
+    restoreAnchor(contents, { node: group.firstElementChild, delta: Math.max(0, anchor.delta) });
+  } else {
+    restoreAnchor(contents, anchor);
+  }
+}
+
+document.getElementById("toc-expand-all").addEventListener("click", () => setAllSections(true));
+document.getElementById("toc-collapse-all").addEventListener("click", () => setAllSections(false));
+
+function readingViewport() {
+  const { left, top } = pane.getBoundingClientRect();
+  return { left, top, right: left + pane.clientWidth, bottom: top + pane.clientHeight };
+}
+
+function intersectsReadingViewport(rect, viewport) {
+  return rect.width && rect.height && rect.right > viewport.left && rect.left < viewport.right
+    && rect.bottom > viewport.top && rect.top < viewport.bottom;
+}
+
+function caretReadingAnchor(x, y, block = null) {
+  const caret = document.caretRangeFromPoint?.(x, y);
+  const text = caret?.startContainer;
+  if (text?.nodeType !== Node.TEXT_NODE) return null;
+  const host = text.parentElement;
+  const node = host?.closest("[data-block]");
+  if (!node || (block && node !== block) || !articleView.contains(node)) return null;
+  const part = host.matches(".translation-text") ? "translation" : "original";
+  if (part === "original" && !host.matches(".original, .article-title, .article-subtitle")) return null;
+  const viewport = readingViewport();
+  let textOffset = null;
+  let rect;
+  for (let distance = 0; distance < 8 && textOffset === null; distance++) {
+    for (const offset of [caret.startOffset + distance, caret.startOffset - distance - 1]) {
+      const glyph = characterRect(text, offset);
+      if (glyph && intersectsReadingViewport(glyph, viewport) && glyph.top - 2 <= y && glyph.bottom + 2 >= y) {
+        textOffset = offset;
+        rect = glyph;
+        break;
+      }
+    }
+  }
+  if (textOffset === null) return null;
+  const rects = Array.from(node.getClientRects());
+  const fragment = Math.max(0, rects.findIndex(piece => piece.left <= rect.left &&
+    piece.right > rect.left && piece.top <= rect.top && piece.bottom > rect.top));
+  return { node, fragment, textOffset, part, delta: rect.top - viewport.top, inlineDelta: rect.left - viewport.left };
+}
+
+function firstVisibleText(node, viewport) {
+  for (const host of node.querySelectorAll(".original, .article-title, .article-subtitle, .translation-text:not([hidden])")) {
+    const range = document.createRange();
+    range.selectNodeContents(host);
+    for (const rect of range.getClientRects()) {
+      if (!intersectsReadingViewport(rect, viewport)) continue;
+      const left = Math.max(rect.left, viewport.left);
+      const right = Math.min(rect.right, viewport.right);
+      const top = Math.max(rect.top, viewport.top);
+      const bottom = Math.min(rect.bottom, viewport.bottom);
+      const anchor = caretReadingAnchor(left + Math.min(1, (right - left) / 2), (top + bottom) / 2, node);
+      if (anchor) return anchor;
+    }
+  }
+  return null;
+}
+
+function readingAnchor(pointer = null) {
+  const viewport = readingViewport();
+  if (isPaged() && pointer && pointer.x >= viewport.left && pointer.x < viewport.right &&
+      pointer.y >= viewport.top && pointer.y < viewport.bottom) {
+    const point = caretReadingAnchor(pointer.x, pointer.y);
+    if (point) return point;
+  }
+  for (const node of articleView.querySelectorAll("[data-block]")) {
+    const rects = node.getClientRects();
+    for (let fragment = 0; fragment < rects.length; fragment++) {
+      const rect = rects[fragment];
+      if (intersectsReadingViewport(rect, viewport)) {
+        if (isPaged()) {
+          const text = firstVisibleText(node, viewport);
+          if (text) return text;
+        }
+        return { node, fragment, delta: rect.top - viewport.top, inlineDelta: rect.left - viewport.left };
+      }
+    }
+  }
+  return null;
+}
+
+function revealReadingAnchor(anchor) {
+  const { left, right } = readingViewport();
+  const rect = anchorRect(anchor);
+  if (rect.right <= left || rect.left >= right) {
+    pane.scrollLeft += rect.left - left - (anchor.inlineDelta ?? 0);
+  }
+}
+
+function readingPosition() {
+  const anchor = isPaged() && pageAnchor ? pageAnchor : readingAnchor();
+  const position = { offset: pane.scrollTop };
+  if (anchor) {
+    position.anchor = { block: Number(anchor.node.dataset.block), delta: anchor.delta, fragment: anchor.fragment };
+    if (Number.isInteger(anchor.textOffset)) {
+      position.anchor.textOffset = anchor.textOffset;
+      position.anchor.part = anchor.part;
+    }
+  }
+  return position;
+}
+
+function restoreReadingPosition(payload, fallback = null) {
+  const saved = payload.anchor;
+  const savedNode = Number.isInteger(saved?.block) && Number.isFinite(saved.delta)
+    ? articleView.querySelector(`[data-block="${saved.block}"]`)
+    : null;
+  const anchor = savedNode ? {
+    node: savedNode, delta: saved.delta, fragment: saved.fragment, textOffset: saved.textOffset, part: saved.part,
+  } : fallback;
+  if (isPaged()) {
+    restorePagedAnchor(anchor);
+  } else if (anchor) {
+    restoreAnchor(pane, anchor);
+    revealReadingAnchor(anchor);
+  }
+  else pane.scrollTop = Number.isFinite(payload.offset) ? Math.max(0, payload.offset) : 0;
+}
+
+function restoreAfterImages(payload, body) {
+  restoreReadingPosition(payload);
+  if (!isPaged() && !payload.anchor && !payload.offset) return;
+  const offset = pane.scrollTop;
+  const images = Array.from(body.querySelectorAll("img")).filter(image => !image.complete);
+  if (!images.length) return;
+  const ready = images.map(image => new Promise(resolve => {
+    image.addEventListener("load", resolve, { once: true });
+    image.addEventListener("error", resolve, { once: true });
+  }));
+  const engine = activeEngine;
+  Promise.all(ready).then(() => {
+    if (!body.isConnected || engine !== activeEngine) return;
+    if (isPaged()) {
+      const anchor = pageAnchor;
+      syncReadingStageHeight();
+      restorePagedAnchor(anchor);
+    } else if (pane.scrollTop === offset) {
+      syncReadingStageHeight();
+      restoreReadingPosition(payload);
+      scheduleVisible();
+    }
+  });
+}
+
+function renderContentsTranslations(payload) {
+  if (!Array.isArray(payload.titles)) return;
+  const anchor = sidebarAnchor();
+  for (const [index, title] of payload.titles.entries()) {
+    showContentsTranslation(index, title || "");
+  }
+  if (anchor) restoreAnchor(contents, anchor);
+}
+
+function updateSidebarTitleStatus(item, state, message) {
+  item.status.dataset.state = state;
+  item.status.textContent = state === "pending" ? "翻译中…" : state === "error" ? "翻译失败" : "";
+  item.status.title = state === "error" && typeof message === "string" ? message : "";
+  item.status.hidden = !item.status.textContent;
+}
+
+function receiveTitleTranslation(payload) {
+  const item = sidebarItems[payload.article];
+  if (!item || payload.title !== item.title || !["pending", "done", "error"].includes(payload.status)) return;
+  const anchor = sidebarAnchor();
+  if (payload.status === "done") showContentsTranslation(payload.article, payload.text);
+  updateSidebarTitleStatus(item, payload.status, payload.text);
+  if (anchor) restoreAnchor(contents, anchor);
+}
+
+function updateTitlesProgress(payload) {
+  const { status, total = 0, completed = 0, failed = 0 } = payload;
+  if (!["running", "done", "idle"].includes(status)) return;
+  const anchor = sidebarAnchor();
+  const stopped = status === "idle" && titlesStopping;
+  const restoreFocus = status !== "running" && (document.activeElement === cancelAllTitles || stopped);
+  titlesRunning = status === "running";
+  if (!titlesRunning) {
+    titlesStopping = false;
+    for (const item of sidebarItems) {
+      if (item.status.dataset.state === "pending") updateSidebarTitleStatus(item, "idle");
+    }
+  }
+  translateAllTitles.hidden = titlesRunning;
+  translateAllTitles.textContent = status === "done" && failed ? "重试失败标题" : "翻译全部标题";
+  cancelAllTitles.hidden = !titlesRunning;
+  cancelAllTitles.disabled = titlesStopping;
+  cancelAllTitles.textContent = titlesStopping ? "正在停止…" : "停止翻译";
+  titlesProgress.dataset.failed = String(failed > 0);
+  titlesProgress.hidden = status === "idle" && !stopped;
+  if (stopped) {
+    titlesProgress.textContent = "已停止，保留已译标题";
+  } else if (status === "idle") {
+    titlesProgress.textContent = "";
+  } else if (status === "running" && !total) {
+    titlesProgress.textContent = "正在准备翻译…";
+  } else {
+    titlesProgress.textContent = `已译 ${completed} / ${total}${failed ? ` · 失败 ${failed}` : ""}`;
+  }
+  if (restoreFocus) translateAllTitles.focus({ preventScroll: true });
+  if (anchor) restoreAnchor(contents, anchor);
+}
+
+function resetTitlesProgress() {
+  titlesStopping = false;
+  updateTitlesProgress({ status: "idle" });
+  for (const item of sidebarItems) updateSidebarTitleStatus(item, "idle");
+}
+
+translateAllTitles.addEventListener("click", () => {
+  if (!sidebarItems.length || titlesRunning || awaitingEngineArticle || appLoading) return;
+  const sections = [];
+  for (const [section, record] of sidebarSections) {
+    if (record.needsTranslation) sections.push({ section, title: record.title });
+  }
+  updateTitlesProgress({ status: "running" });
+  cancelAllTitles.focus({ preventScroll: true });
+  send("translate-all-titles", { engine: activeEngine, sections });
+});
+
+cancelAllTitles.addEventListener("click", () => {
+  if (!titlesRunning || titlesStopping) return;
+  titlesStopping = true;
+  cancelAllTitles.disabled = true;
+  cancelAllTitles.textContent = "正在停止…";
+  send("cancel-all-titles", { engine: activeEngine });
+});
+
+function updateSectionStatus(section, status, message) {
+  section.status.dataset.state = status;
+  section.status.textContent = status === "pending" ? "翻译中…" : status === "error" ? "翻译失败" : "";
+  section.status.title = status === "error" && typeof message === "string" ? message : "";
+  section.status.hidden = !section.status.textContent;
+  section.retry.hidden = status !== "error";
+}
+
+function receiveSectionTranslation(payload) {
+  const section = sidebarSections.get(payload.section);
+  if (!section?.needsTranslation || payload.title !== section.title) return;
+  if (!["idle", "pending", "done", "error"].includes(payload.status)) return;
+  const anchor = sidebarAnchor();
+  if (payload.status === "done") setLabelTranslation(section, payload.text);
+  if (payload.status === "idle") section.requested = true;
+  updateSectionStatus(section, payload.status, payload.text);
+  if (anchor) restoreAnchor(contents, anchor);
+}
+
+function renderSectionTranslations(payload) {
+  if (!Array.isArray(payload.titles)) return;
+  const anchor = sidebarAnchor();
+  for (const [index, section] of sidebarSections) {
+    if (section.needsTranslation) setLabelTranslation(section, payload.titles[index]);
+  }
+  if (anchor) restoreAnchor(contents, anchor);
+}
+
+function requestSectionTranslation(index, section) {
+  section.requested = true;
+  send("translate-section", { section: index, title: section.title, engine: activeEngine });
+}
+
+function requestSectionTranslations() {
+  for (const [index, section] of sidebarSections) {
+    if (section.needsTranslation && !section.requested && section.translation.hidden) {
+      requestSectionTranslation(index, section);
+    }
+  }
+}
+
+function beginEngineChange(engine) {
+  closeTranslationReview(false);
+  activeEngine = engine;
+  engineSelect.value = engine;
+  awaitingEngineArticle = isRendered;
+  incomingTranslations.clear();
+  incomingReviews.clear();
+  clearTimeout(visibleTimer);
+  visibleKey = "";
+  const anchor = sidebarAnchor();
+  resetTitlesProgress();
+  for (const section of sidebarSections.values()) {
+    if (!section.needsTranslation) continue;
+    section.requested = false;
+    setLabelTranslation(section, "");
+    updateSectionStatus(section, "idle");
+  }
+  if (anchor) restoreAnchor(contents, anchor);
+}
+
+function receiveEngine(engine) {
+  if (!["hy", "argos"].includes(engine)) return;
+  if (requestedEngine && requestedEngine !== engine) return;
+  requestedEngine = null;
+  if (engine !== activeEngine) beginEngineChange(engine);
+  engineReady = true;
+  engineSelect.disabled = appLoading;
+}
+
+engineSelect.addEventListener("change", () => {
+  if (engineSelect.disabled) return;
+  const engine = engineSelect.value;
+  if (engine === activeEngine) return;
+  const position = readingPosition();
+  requestedEngine = engine;
+  beginEngineChange(engine);
+  send("engine", { engine, ...position });
+});
+
+function currentPosition() {
+  return {
+    article: isRendered ? activeArticle : null,
+    engine: activeEngine,
+    ...(isRendered ? readingPosition() : { offset: 0 }),
+  };
+}
+
+function reportProgress(position = null) {
+  clearTimeout(progressTimer);
+  if (isRendered && !awaitingEngineArticle) {
+    send("progress", position || currentPosition());
+  }
+}
+
+function openBook() {
+  reportProgress();
+  send("open");
+}
+for (const button of openButtons) button.addEventListener("click", openBook);
+
+function changeTab(action, id) {
+  if (!tabItems.some(tab => tab.id === id) || (action === "select-tab" && id === activeIssue)) return;
+  const position = currentPosition();
+  reportProgress(position);
+  send(action, { id, ...position });
+}
+
+function renderTabs(payload) {
+  if (!Array.isArray(payload.tabs)) return;
+  const previousTab = activeTab;
+  const previousScroll = issueTabs.scrollLeft;
+  const previousFocus = document.activeElement;
+  const focusedTab = tabItems.find(tab => previousFocus === tab.select || previousFocus === tab.close);
+  const anchor = isRendered ? (isPaged() ? pageAnchor : readingAnchor()) : null;
+  const wasHidden = issueTabs.hidden;
+  activeTab = typeof payload.active === "string" ? payload.active : null;
+  tabItems = [];
+  const entries = document.createDocumentFragment();
+  for (const tab of payload.tabs) {
+    if (!tab || typeof tab.id !== "string" || !tab.id) continue;
+    const name = tab.filename || tab.title || tab.id.split("/").pop();
+    const node = element("div", "issue-tab");
+    const select = element("button", "issue-tab-title", name);
+    const close = element("button", "issue-tab-close", "×");
+    node.dataset.issue = tab.id;
+    node.toggleAttribute("data-active", tab.id === activeTab);
+    if (tab.id === activeTab) select.setAttribute("aria-current", "true");
+    select.type = close.type = "button";
+    select.title = tab.title && tab.title !== name ? `${tab.title}\n${tab.id}` : tab.id;
+    close.title = `关闭 ${name}`;
+    close.setAttribute("aria-label", close.title);
+    select.addEventListener("click", () => changeTab("select-tab", tab.id));
+    close.addEventListener("click", () => changeTab("close-tab", tab.id));
+    node.append(select, close);
+    entries.append(node);
+    tabItems.push({ id: tab.id, node, select, close });
+  }
+  issueTabs.replaceChildren(entries);
+  issueTabs.hidden = !tabItems.length;
+  const selected = tabItems.find(tab => tab.id === activeTab);
+  issueTabs.scrollLeft = previousScroll;
+  if (selected && (previousTab !== activeTab || wasHidden)) {
+    const viewport = issueTabs.getBoundingClientRect();
+    const rect = selected.node.getBoundingClientRect();
+    if (rect.left < viewport.left + 8) issueTabs.scrollLeft += rect.left - viewport.left - 8;
+    if (rect.right > viewport.right - 8) issueTabs.scrollLeft += rect.right - viewport.right + 8;
+  }
+  if (focusedTab) {
+    const replacement = tabItems.find(tab => tab.id === focusedTab.id);
+    const focus = replacement ? (previousFocus === focusedTab.close ? replacement.close : replacement.select)
+      : selected?.select || openButtons[0];
+    focus.focus({ preventScroll: true });
+  }
+  if (wasHidden !== issueTabs.hidden && (isRendered || showingCover)) fitViewport(anchor);
+}
+
+issueTabs.addEventListener("wheel", event => {
+  if (event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+      issueTabs.scrollWidth <= issueTabs.clientWidth) return;
+  event.preventDefault();
+  const multiplier = event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? issueTabs.clientWidth : 1;
+  issueTabs.scrollLeft += event.deltaY * multiplier;
+}, { passive: false });
+
+document.addEventListener("keydown", event => {
+  if (reviewDialog.open || event.defaultPrevented || !event.ctrlKey || event.altKey || event.metaKey ||
+      !(event.target instanceof Element) || event.target.closest("select, input, textarea, [contenteditable]")) return;
+  if (event.key.toLowerCase() === "w" && !event.shiftKey && activeTab) {
+    event.preventDefault();
+    if (!event.repeat) changeTab("close-tab", activeTab);
+  } else if (event.key === "Tab" && tabItems.length > 1) {
+    event.preventDefault();
+    if (event.repeat) return;
+    const current = tabItems.findIndex(tab => tab.id === activeTab);
+    const step = event.shiftKey ? -1 : 1;
+    const next = current < 0 ? (event.shiftKey ? tabItems.length - 1 : 0)
+      : (current + step + tabItems.length) % tabItems.length;
+    changeTab("select-tab", tabItems[next].id);
+  }
+});
+
+storageSettings.addEventListener("click", () => {
+  reportProgress();
+  saveAppearance();
+  send("storage-settings");
+});
+
+function renderStorageLocation({ path, directory }) {
+  const location = [directory, path].filter((entry, index, entries) =>
+    typeof entry === "string" && entry && entries.indexOf(entry) === index);
+  storageSettings.title = location.length ? `当前存储位置\n${location.join("\n")}` : "设置存储位置";
+}
+
+function requestArticle(index) {
+  if (isRendered && index === activeArticle) return;
+  reportProgress();
+  send("article", { article: index });
+}
+
+function markActiveArticle() {
+  for (const [index, item] of sidebarItems.entries()) {
+    if (!showingCover && index === activeArticle) item.button.setAttribute("aria-current", "true");
+    else item.button.removeAttribute("aria-current");
+  }
+}
+
+function fitCoverImage() {
+  const { naturalWidth, naturalHeight } = coverImage;
+  if (!naturalWidth || !naturalHeight) return;
+  const width = Math.max(1, pane.offsetWidth - 48);
+  const height = Math.max(1, pane.offsetHeight - 48);
+  const fitted = Math.min(width, height * naturalWidth / naturalHeight);
+  coverImage.style.width = `${Math.max(1, Math.floor(fitted * coverZoom / 100))}px`;
+}
+
+function zoomCover(value, pointer = null) {
+  const { min, max } = appearanceLimits.bodyZoom;
+  const next = Math.max(min, Math.min(max, value));
+  if (next === coverZoom) return;
+  const before = coverImage.getBoundingClientRect();
+  const viewport = pane.getBoundingClientRect();
+  const x = Math.max(before.left, Math.min(before.right, pointer?.x ?? (viewport.left + pane.clientWidth / 2)));
+  const y = Math.max(before.top, Math.min(before.bottom, pointer?.y ?? (viewport.top + pane.clientHeight / 2)));
+  coverZoom = next;
+  updateFontControls();
+  fitCoverImage();
+  if (!before.width || !before.height) return;
+  const after = coverImage.getBoundingClientRect();
+  pane.scrollLeft += after.left + (x - before.left) * after.width / before.width - x;
+  pane.scrollTop += after.top + (y - before.top) * after.height / before.height - y;
+}
+
+function setCoverVisible(visible) {
+  showingCover = visible;
+  if (visible) coverEntry.setAttribute("aria-current", "true");
+  else coverEntry.removeAttribute("aria-current");
+  issueCover.hidden = coverFooter.hidden = !visible;
+  pane.toggleAttribute("data-cover", visible);
+  pane.setAttribute("aria-label", visible ? "期刊封面" : "正在阅读的文章");
+  readingLayoutSelect.closest("label").hidden = visible;
+  bodyZoomLabel.textContent = visible ? "封面缩放" : "正文缩放";
+  const { minus, size, plus } = fontControls.find(control => control.key === "bodyZoom");
+  minus.setAttribute("aria-label", visible ? "缩小封面" : "缩小正文");
+  plus.setAttribute("aria-label", visible ? "放大封面" : "放大正文");
+  size.title = visible ? "让封面适应窗口" : "恢复正文缩放至100%";
+  size.setAttribute("aria-label", size.title);
+  if (!visible) {
+    coverImage.removeAttribute("src");
+    coverImage.style.removeProperty("width");
+  }
+  updateFontControls();
+}
+
+function updateCoverThumbnail(cover) {
+  const src = safeImageSource(cover?.src);
+  coverEntry.hidden = !src;
+  if (src) coverThumbnail.src = src;
+  else coverThumbnail.removeAttribute("src");
+}
+
+coverThumbnail.addEventListener("error", () => { coverEntry.hidden = true; });
+coverImage.addEventListener("load", () => {
+  if (!showingCover) return;
+  fitCoverImage();
+  coverImage.hidden = false;
+});
+coverImage.addEventListener("error", () => {
+  if (!showingCover) return;
+  coverImage.hidden = true;
+  coverError.hidden = false;
+});
+coverEntry.addEventListener("click", () => {
+  if (showingCover || coverEntry.hidden) return;
+  const position = currentPosition();
+  reportProgress(position);
+  send("show-cover", position);
+});
+readArticle.addEventListener("click", () => {
+  if (showingCover) send("read-article");
+});
+
+function resetReadingView() {
+  closeTranslationReview(false);
+  if (showingCover) setCoverVisible(false);
+  isRendered = false;
+  awaitingEngineArticle = false;
+  readingStage.hidden = true;
+  pagination.hidden = true;
+  readingStage.style.removeProperty("width");
+  readingStage.style.removeProperty("height");
+  articleView.replaceChildren();
+  pane.scrollLeft = 0;
+  pane.scrollTop = 0;
+  readingPage = 0;
+  readingPageCount = 1;
+  pageAnchor = null;
+  visibleKey = "";
+  lastWheelPulse = lastPageWheel = -Infinity;
+  translationBlocks = new Map();
+  incomingTranslations.clear();
+  incomingReviews.clear();
+  cancelAnimationFrame(translationFrame);
+  translationFrame = 0;
+  clearTimeout(progressTimer);
+  clearTimeout(visibleTimer);
+}
+
+function renderCover(payload) {
+  const source = safeImageSource(payload.cover?.src);
+  if (!source) return;
+  resetReadingView();
+  coverZoom = appearanceLimits.bodyZoom.initial;
+  setCoverVisible(true);
+  emptyState.hidden = true;
+  markActiveArticle();
+  const title = payload.title || issueTitle.textContent || "封面";
+  coverTitle.textContent = coverTitle.title = title;
+  readArticle.textContent = payload.hasProgress ? "继续阅读" : "开始阅读";
+  coverImage.alt = typeof payload.cover.text === "string" && payload.cover.text.trim()
+    ? payload.cover.text : `${title} 封面`;
+  coverImage.hidden = coverError.hidden = true;
+  coverImage.src = source;
+  fitReadingColumn();
+}
+
+function resetReader() {
+  resetReadingView();
+  resetTitlesProgress();
+  sidebarItems = [];
+  sidebarSections = new Map();
+}
+
+function renderEmpty(payload) {
+  activeIssue = null;
+  if (Number.isInteger(payload.revision)) activeRevision = payload.revision;
+  activeArticle = null;
+  resetReader();
+  renderTabs({ tabs: [], active: null });
+  issueTitle.textContent = "";
+  issueTitle.hidden = true;
+  updateCoverThumbnail(null);
+  tocControls.hidden = true;
+  titleJobs.hidden = true;
+  contents.replaceChildren(coverEntry);
+  contents.scrollTop = 0;
+  emptyState.hidden = false;
+  fitReadingColumn();
+}
+
+function renderIssue(payload) {
+  resetReader();
+  emptyState.hidden = true;
+  issueTitle.textContent = payload.title || "";
+  issueTitle.hidden = !issueTitle.textContent;
+  updateCoverThumbnail(payload.cover);
+  activeArticle = Number.isInteger(payload.article) ? payload.article : null;
+  autoToggle.checked = payload.auto !== false;
+  const groups = document.createDocumentFragment();
+  for (const [sectionIndex, section] of (payload.sections || []).entries()) {
+    if (!section.articles?.length) continue;
+    const title = section.title || "文章";
+    const entry = element("div", "toc-entry");
+    const group = element("details", "toc-section");
+    const topic = element("summary", "toc-topic");
+    topic.dataset.topic = sectionIndex;
+    const label = element("span", "toc-topic-label");
+    const originalTitle = element("span", "toc-topic-original", title === "目录" ? "Contents" : title);
+    const staticTranslation = title === "目录" ? title : sectionNames.get(title.trim().toLowerCase());
+    const needsTranslation = !staticTranslation && hasLetters(title) && !/\p{Script=Han}/u.test(title);
+    if (staticTranslation || needsTranslation) originalTitle.lang = "en";
+    const translation = element("span", "toc-topic-translation", staticTranslation);
+    translation.lang = "zh-CN";
+    translation.hidden = !staticTranslation;
+    const status = element("span", "toc-topic-status");
+    status.hidden = true;
+    const retry = element("button", "toc-section-retry", "重试栏目翻译");
+    retry.type = "button";
+    retry.hidden = true;
+    retry.setAttribute("aria-label", `重试栏目翻译 ${title}`);
+    const record = { group, title, translation, status, retry, needsTranslation, requested: false };
+    sidebarSections.set(sectionIndex, record);
+    if (needsTranslation) {
+      setLabelTranslation(record, section.titleTranslation);
+      retry.addEventListener("click", () => {
+        const anchor = sidebarAnchor();
+        topic.focus({ preventScroll: true });
+        updateSectionStatus(record, "pending");
+        if (anchor) restoreAnchor(contents, anchor);
+        requestSectionTranslation(sectionIndex, record);
+      });
+    }
+    label.append(originalTitle, " ", translation, " ", status);
+    topic.append(label);
+    const articles = element("div", "toc-articles");
+    for (const article of section.articles) {
+      const index = sidebarItems.length;
+      const original = article.title || "";
+      const button = element("button", "toc-item");
+      const originalHeadline = element("span", "toc-item-original", original);
+      const translatedHeadline = element("span", "toc-item-translation");
+      translatedHeadline.lang = "zh-CN";
+      translatedHeadline.hidden = true;
+      const translationStatus = element("span", "toc-item-translation-status");
+      translationStatus.hidden = true;
+      button.type = "button";
+      button.dataset.article = index;
+      button.title = original;
+      button.addEventListener("click", () => requestArticle(index));
+      button.append(originalHeadline, " ", translatedHeadline, translationStatus);
+      articles.append(button);
+      sidebarItems.push({ button, title: original, translation: translatedHeadline, status: translationStatus });
+      showContentsTranslation(index, article.titleTranslation);
+      if (index === activeArticle) group.open = true;
+    }
+    group.append(topic, articles);
+    entry.append(group, retry);
+    groups.append(entry);
+  }
+  contents.replaceChildren(coverEntry, groups);
+  tocControls.hidden = !sidebarSections.size;
+  titleJobs.hidden = !sidebarItems.length;
+  contents.scrollTop = 0;
+  markActiveArticle();
+  const restoredItem = sidebarItems[activeArticle]?.button;
+  if (restoredItem) {
+    const clipped = restoredItem.getBoundingClientRect().bottom - contents.getBoundingClientRect().bottom;
+    if (clipped > 0) contents.scrollTop = clipped;
+  }
+}
+
+function requestTranslation(index) {
+  if (!isRendered || awaitingEngineArticle) return;
+  const record = translationBlocks.get(index);
+  if (!record) return;
+  updateTranslation(record, "pending", "");
+  send("translate", { article: activeArticle, block: index, engine: activeEngine });
+}
+
+function attachTranslation(parent, index, cachedText, panelClass = "", initialReview = null) {
+  const panel = element("div", `translation-panel ${panelClass}`);
+  const button = element("button", "translate-button", "译成中文");
+  button.type = "button";
+  button.dataset.translate = index;
+  button.addEventListener("click", () => requestTranslation(index));
+
+  const card = element("div", "translation-card");
+  const state = element("p", "translation-state");
+  const translated = element("p", "translation-text");
+  translated.lang = "zh-CN";
+  const retry = element("button", "translate-button", "重试");
+  retry.type = "button";
+  retry.dataset.retry = index;
+  retry.addEventListener("click", () => requestTranslation(index));
+  card.append(state, translated, retry);
+  panel.append(button, card);
+  parent.append(panel);
+
+  const record = { parent, panel, button, card, state, translated, retry };
+  if (index >= 0) attachReviewControls(record, index, initialReview);
+  translationBlocks.set(index, record);
+  updateTranslation(record, cachedText ? "done" : "idle", cachedText);
+}
+
+function updateTranslation(record, status, value) {
+  const labels = { pending: "翻译中…", partial: "翻译中…", done: "中文译文", error: "翻译失败" };
+  const text = typeof value === "string" ? value : "";
+  record.panel.dataset.state = status;
+  record.button.hidden = status !== "idle";
+  record.card.hidden = status === "idle";
+  record.state.textContent = labels[status] || "";
+  record.translated.textContent = text;
+  record.translated.hidden = !text;
+  record.retry.hidden = status !== "error";
+  renderReviewControls(record);
+}
+
+function attachReviewControls(record, index, initial) {
+  const actions = element("div", "translation-review-actions");
+  const retranslate = element("button", "translate-button", "重新翻译");
+  const compare = element("button", "translate-button", "比较新旧译文");
+  const previous = element("button", "translate-button", "查看旧译文");
+  const note = element("span", "translation-review-note");
+  retranslate.dataset.retranslate = index;
+  compare.dataset.compareTranslation = index;
+  previous.dataset.previousTranslation = index;
+  for (const button of [retranslate, compare, previous]) button.type = "button";
+  compare.setAttribute("aria-haspopup", "dialog");
+  previous.setAttribute("aria-haspopup", "dialog");
+  note.setAttribute("role", "status");
+  actions.append(retranslate, compare, previous, note);
+  record.card.append(actions);
+  record.review = {
+    source: record.parent.querySelector(".original")?.textContent || "",
+    actions, retranslate, compare, previous, note,
+  };
+  resetReviewState(record, initial);
+  retranslate.addEventListener("click", () => requestRetranslation(index));
+  compare.addEventListener("click", () => openTranslationReview(index, "candidate", compare));
+  previous.addEventListener("click", () => openTranslationReview(index, "previous", previous));
+}
+
+function resetReviewState(record, saved) {
+  if (!record.review) return;
+  record.review.candidate = typeof saved?.candidate === "string" ? saved.candidate : "";
+  record.review.previousText = typeof saved?.previous === "string" ? saved.previous : "";
+  record.review.status = record.review.candidate ? "ready" : "idle";
+  record.review.pending = false;
+  record.review.message = "";
+  renderReviewControls(record);
+}
+
+function renderReviewControls(record) {
+  const review = record.review;
+  if (!review) return;
+  const messages = {
+    pending: "重新翻译中…",
+    ready: "新译文已就绪",
+    same: "与原译文相同",
+    selected: "已保存选择",
+    error: review.message || "重新翻译失败",
+  };
+  review.actions.hidden = !review.source || record.panel.dataset.state !== "done" || !record.translated.textContent;
+  review.retranslate.disabled = review.pending;
+  review.compare.hidden = !review.candidate;
+  review.compare.disabled = review.pending;
+  review.previous.hidden = !review.previousText;
+  review.previous.disabled = review.pending;
+  review.note.dataset.status = review.status;
+  review.note.textContent = messages[review.status] || "";
+  review.note.hidden = !review.note.textContent;
+}
+
+function requestRetranslation(index) {
+  if (!isRendered || awaitingEngineArticle || appLoading) return;
+  const record = translationBlocks.get(index);
+  const review = record?.review;
+  if (!review?.source || review.pending || record.panel.dataset.state !== "done" || !record.translated.textContent) return;
+  review.pending = true;
+  const identity = { article: activeArticle, block: index, engine: activeEngine, source: review.source };
+  receiveTranslationReview({
+    ...identity, status: "pending", current: record.translated.textContent,
+    candidate: review.candidate, previous: review.previousText,
+  });
+  send("retranslate", identity);
+}
+
+function renderTranslationReview() {
+  if (!openReview) return;
+  const { record, mode, pendingChoice } = openReview;
+  const review = record.review;
+  const candidate = mode === "candidate";
+  const alternateText = candidate ? review.candidate : review.previousText;
+  if (!alternateText) {
+    closeTranslationReview();
+    return;
+  }
+  openReview.expected = alternateText;
+  reviewTitle.textContent = candidate ? "比较新旧译文" : "查看旧译文";
+  reviewCurrentLabel.textContent = candidate ? "原译文（当前采用）" : "当前译文";
+  reviewAlternateLabel.textContent = candidate ? "新译文" : "旧译文";
+  if (reviewCurrentText.textContent !== record.translated.textContent) {
+    reviewCurrentText.textContent = record.translated.textContent;
+  }
+  if (reviewAlternateText.textContent !== alternateText) reviewAlternateText.textContent = alternateText;
+  reviewAccept.textContent = candidate ? "采用新译文" : "恢复旧译文";
+  reviewKeep.hidden = !candidate;
+  reviewAccept.disabled = !!pendingChoice || review.pending;
+  reviewKeep.disabled = reviewAccept.disabled;
+  const message = pendingChoice ? "正在保存选择…" : review.status === "error" ? review.message : "";
+  reviewDialogStatus.textContent = message;
+  reviewDialogStatus.hidden = !message;
+  reviewDialogStatus.dataset.error = String(!pendingChoice && review.status === "error");
+}
+
+function openTranslationReview(index, mode, trigger) {
+  if (reviewDialog.open || !isRendered || awaitingEngineArticle || appLoading) return;
+  const record = translationBlocks.get(index);
+  if (!record?.review || record.review.pending) return;
+  if (!(mode === "candidate" ? record.review.candidate : record.review.previousText)) return;
+  openReview = { index, record, mode, trigger, expected: "", pendingChoice: null };
+  reviewSourceText.textContent = record.review.source;
+  reviewSource.open = false;
+  renderTranslationReview();
+  reviewDialog.showModal();
+  reviewComparison.scrollTop = 0;
+}
+
+function closeTranslationReview(restoreFocus = true) {
+  const previousReview = openReview;
+  openReview = null;
+  if (!reviewDialog.open) return;
+  restoringReviewFocus = true;
+  reviewDialog.close();
+  if (restoreFocus) {
+    const viewport = readingViewport();
+    const targets = [previousReview?.trigger, previousReview?.record.review.retranslate];
+    const visibleTarget = targets.find(target => target?.isConnected && !target.hidden && !target.disabled &&
+      Array.from(target.getClientRects()).some(rect => intersectsReadingViewport(rect, viewport)));
+    (visibleTarget || pane).focus({ preventScroll: true });
+  }
+  restoringReviewFocus = false;
+}
+
+function chooseTranslation(choice) {
+  if (!openReview || openReview.pendingChoice || !openReview.expected || openReview.record.review.pending) return;
+  const { index, record, expected } = openReview;
+  openReview.pendingChoice = choice;
+  renderTranslationReview();
+  send("choose-translation", {
+    article: activeArticle, block: index, engine: activeEngine, source: record.review.source, choice, expected,
+  });
+}
+
+document.getElementById("review-close").addEventListener("click", () => closeTranslationReview());
+reviewDialog.addEventListener("cancel", event => {
+  event.preventDefault();
+  closeTranslationReview();
+});
+reviewKeep.addEventListener("click", () => chooseTranslation("current"));
+reviewAccept.addEventListener("click", () => {
+  if (openReview) chooseTranslation(openReview.mode);
+});
+
+function updateTranslationReview(record, payload) {
+  const review = record.review;
+  review.status = payload.status;
+  review.pending = payload.status === "pending";
+  review.candidate = typeof payload.candidate === "string" ? payload.candidate : "";
+  review.previousText = typeof payload.previous === "string" ? payload.previous : "";
+  review.message = typeof payload.text === "string" ? payload.text : "";
+  if (typeof payload.current === "string" && payload.current && payload.current !== record.translated.textContent) {
+    updateTranslation(record, "done", payload.current);
+  } else {
+    renderReviewControls(record);
+  }
+}
+
+function safeImageSource(source) {
+  return typeof source === "string" &&
+    /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(source)
+    ? source : "";
+}
+
+function hasLetters(text) {
+  return /\p{L}/u.test(text);
+}
+
+function createBlock(block, index) {
+  const kind = String(block.kind || "paragraph").toLowerCase();
+  const text = typeof block.text === "string" ? block.text : "";
+  const translatable = block.translatable ?? hasLetters(text);
+  if (["rule", "hr"].includes(kind)) return element("hr", "rule");
+
+  if (["image", "img", "cover", "figure"].includes(kind)) {
+    const figure = element("figure", "article-block");
+    const source = safeImageSource(block.src);
+    if (source) {
+      const image = element("img", kind === "cover" ? "book-image cover" : "book-image");
+      image.alt = "";
+      image.src = source;
+      figure.append(image);
+    }
+    if (text.trim()) {
+      figure.append(element("figcaption", "original caption", text));
+      if (translatable) attachTranslation(figure, index, block.translation, "", block.review);
+    }
+    return figure.childElementCount ? figure : null;
+  }
+
+  if (!text.trim()) return null;
+  const parent = element("div", "article-block");
+  let tagName = "p";
+  let className = "original";
+  if (["heading", "subheading", "header", "h1", "h2", "h3", "h4", "h5", "h6"].includes(kind)) tagName = "h2";
+  if (["quote", "blockquote", "pullquote"].includes(kind)) tagName = "blockquote";
+  if (["caption", "figcaption", "credit"].includes(kind)) className += " caption";
+  if (["list", "li", "bullet"].includes(kind)) className += " list-entry";
+  parent.append(element(tagName, className, text));
+  if (translatable) attachTranslation(parent, index, block.translation, "", block.review);
+  return parent;
+}
+
+function renderArticle(payload) {
+  if (!Number.isInteger(payload.article)) return;
+  const resumeFocus = showingCover && document.activeElement === readArticle;
+  if (showingCover) setCoverVisible(false);
+  closeTranslationReview(false);
+  clearTimeout(progressTimer);
+  clearTimeout(visibleTimer);
+  const refresh = awaitingEngineArticle && isRendered && payload.article === activeArticle;
+  awaitingEngineArticle = false;
+  incomingTranslations.clear();
+  incomingReviews.clear();
+  visibleKey = "";
+  if (refresh) {
+    refreshArticleTranslations(payload);
+    return;
+  }
+  activeArticle = payload.article;
+  translationBlocks = new Map();
+
+  const header = element("header", "article-header");
+  if (payload.section) header.append(sectionLabel("p", "article-section", payload.section));
+  if (payload.title) {
+    const titleWrap = element("div", "article-title-wrap");
+    titleWrap.dataset.block = "-2";
+    titleWrap.append(element("h1", "article-title", payload.title));
+    if (payload.titleTranslatable ?? hasLetters(payload.title)) {
+      attachTranslation(titleWrap, -2, payload.titleTranslation, "headline-panel title-panel");
+    }
+    showContentsTranslation(activeArticle, payload.titleTranslation);
+    header.append(titleWrap);
+  }
+  if (payload.subtitle) {
+    const subtitleWrap = element("div", "article-subtitle-wrap");
+    subtitleWrap.dataset.block = "-1";
+    subtitleWrap.append(element("p", "article-subtitle", payload.subtitle));
+    if (payload.subtitleTranslatable ?? hasLetters(payload.subtitle)) {
+      attachTranslation(subtitleWrap, -1, payload.subtitleTranslation, "headline-panel subtitle-panel");
+    }
+    header.append(subtitleWrap);
+  }
+
+  const body = element("div", "article-body");
+  body.append(header);
+  for (const [index, block] of (payload.blocks || []).entries()) {
+    const node = createBlock(block, index);
+    if (node) {
+      node.dataset.block = index;
+      body.append(node);
+    }
+  }
+  articleView.replaceChildren(body);
+  emptyState.hidden = true;
+  readingStage.hidden = false;
+  markActiveArticle();
+
+  readingPage = 0;
+  pageAnchor = null;
+  fitReadingColumn();
+  pane.scrollLeft = 0;
+  restoreAfterImages(payload, body);
+  isRendered = true;
+  if (resumeFocus) pane.focus({ preventScroll: true });
+  scheduleVisible();
+}
+
+function refreshArticleTranslations(payload) {
+  const currentAnchor = isPaged() && pageAnchor ? pageAnchor : readingAnchor();
+  for (const [index, record] of translationBlocks) {
+    const text = index === -2 ? payload.titleTranslation
+      : index === -1 ? payload.subtitleTranslation
+      : payload.blocks?.[index]?.translation;
+    updateTranslation(record, text ? "done" : "idle", text);
+    resetReviewState(record, payload.blocks?.[index]?.review);
+  }
+  showContentsTranslation(activeArticle, payload.titleTranslation || "");
+  syncReadingStageHeight();
+  restoreReadingPosition(payload, currentAnchor);
+  scheduleVisible();
+}
+
+function getVisible() {
+  if (!isRendered || awaitingEngineArticle) return;
+  const viewport = readingViewport();
+  const blocks = [];
+  for (const [index, record] of translationBlocks) {
+    if (["done", "error"].includes(record.panel.dataset.state)) continue;
+    const fragments = Array.from(record.parent.getClientRects());
+    if (!fragments.some(rect => intersectsReadingViewport(rect, viewport))) continue;
+    blocks.push(index);
+    if (blocks.length === 4) break;
+  }
+  const key = `${activeArticle}:${blocks.join(",")}`;
+  if (key !== visibleKey) {
+    visibleKey = key;
+    send("visible", { article: activeArticle, blocks, engine: activeEngine });
+  }
+  requestSectionTranslations();
+}
+
+function scheduleVisible() {
+  clearTimeout(visibleTimer);
+  visibleTimer = setTimeout(getVisible, 90);
+}
+
+function flushTranslations() {
+  translationFrame = 0;
+  if (!isRendered || (!incomingTranslations.size && !incomingReviews.size)) return;
+  const anchor = isPaged() && pageAnchor ? pageAnchor : readingAnchor();
+  for (const [index, payload] of incomingTranslations) {
+    const record = translationBlocks.get(index);
+    if (record) updateTranslation(record, payload.status, payload.text);
+    if (index === -2 && payload.status === "done") {
+      showContentsTranslation(activeArticle, payload.text);
+    }
+  }
+  incomingTranslations.clear();
+  let dialogReply = null;
+  for (const [index, payload] of incomingReviews) {
+    const record = translationBlocks.get(index);
+    if (record?.review) updateTranslationReview(record, payload);
+    if (openReview?.index === index) dialogReply = payload;
+  }
+  incomingReviews.clear();
+  syncReadingStageHeight();
+  if (isPaged()) {
+    restorePagedAnchor(anchor);
+  } else if (anchor) {
+    restoreAnchor(pane, anchor);
+    revealReadingAnchor(anchor);
+  }
+  if (dialogReply && openReview) {
+    if (dialogReply.status === "selected") {
+      closeTranslationReview();
+    } else {
+      if (dialogReply.status !== "pending") openReview.pendingChoice = null;
+      renderTranslationReview();
+    }
+  }
+  scheduleVisible();
+}
+
+function receiveTranslation(payload) {
+  if (!isRendered || awaitingEngineArticle || payload.article !== activeArticle ||
+      !translationBlocks.has(payload.block)) return;
+  if (!["idle", "pending", "partial", "done", "error"].includes(payload.status)) return;
+  incomingTranslations.set(payload.block, payload);
+  if (!translationFrame) translationFrame = requestAnimationFrame(flushTranslations);
+}
+
+function receiveTranslationReview(payload) {
+  if (!isRendered || awaitingEngineArticle || payload.article !== activeArticle || payload.engine !== activeEngine) return;
+  const review = translationBlocks.get(payload.block)?.review;
+  if (!review?.source || review.source !== payload.source) return;
+  if (!["pending", "ready", "same", "error", "selected"].includes(payload.status)) return;
+  incomingReviews.set(payload.block, payload);
+  if (!translationFrame) translationFrame = requestAnimationFrame(flushTranslations);
+}
+
+function renderStatus(payload) {
+  statusView.textContent = typeof payload.text === "string" ? payload.text : "";
+  statusView.dataset.error = !!payload.error;
+  if (typeof payload.loading !== "boolean") return;
+  appLoading = payload.loading;
+  engineSelect.disabled = appLoading || !engineReady;
+  translateAllTitles.disabled = appLoading;
+  storageSettings.disabled = appLoading;
+  for (const button of openButtons) button.disabled = appLoading;
+  pane.setAttribute("aria-busy", String(appLoading));
+}
+
+function renderBranding(payload) {
+  const source = safeImageSource(payload.icon);
+  if (!source) return;
+  for (const icon of brandIcons) {
+    if (icon.getAttribute("src") === source) continue;
+    icon.hidden = true;
+    icon.src = source;
+  }
+}
+
+for (const icon of brandIcons) {
+  icon.addEventListener("load", () => { icon.hidden = false; });
+}
+
+const sharedMessages = new Set(["tabs", "engine", "appearance", "storage-location", "save-position", "empty", "branding"]);
+
+window.readerReceive = function readerReceive(payload) {
+  if (!payload || typeof payload !== "object") return;
+  if (payload.type === "issue") {
+    activeIssue = typeof payload.issueId === "string" ? payload.issueId : null;
+    activeRevision = Number.isInteger(payload.revision) ? payload.revision : 0;
+    requestedEngine = null;
+    receiveEngine(payload.engine);
+  } else if (payload.type === "engine") {
+    receiveEngine(payload.engine);
+  } else if (!sharedMessages.has(payload.type)) {
+    if (payload.issue !== undefined && payload.issue !== activeIssue) return;
+    if (payload.revision !== undefined && payload.revision !== activeRevision) return;
+    if (payload.engine && payload.engine !== activeEngine) return;
+  }
+  switch (payload.type) {
+    case "appearance":
+      if (!appearanceLoaded && payload.preferences) {
+        appearanceLoaded = true;
+        if (!appearanceDirty) applyAppearance(payload.preferences);
+      }
+      break;
+    case "tabs": renderTabs(payload); break;
+    case "branding": renderBranding(payload); break;
+    case "storage-location": renderStorageLocation(payload); break;
+    case "save-position":
+      if (Number.isInteger(payload.request)) {
+        clearTimeout(progressTimer);
+        saveAppearance();
+        send("position-saved", { request: payload.request, ...currentPosition() });
+      } else {
+        reportProgress();
+      }
+      break;
+    case "issue": renderIssue(payload); break;
+    case "empty": renderEmpty(payload); break;
+    case "cover": renderCover(payload); break;
+    case "toc-translations": renderContentsTranslations(payload); break;
+    case "section-translations": renderSectionTranslations(payload); break;
+    case "section-translation": receiveSectionTranslation(payload); break;
+    case "titles-progress": updateTitlesProgress(payload); break;
+    case "title-translation": receiveTitleTranslation(payload); break;
+    case "article": renderArticle(payload); break;
+    case "translation": receiveTranslation(payload); break;
+    case "translation-review": receiveTranslationReview(payload); break;
+    case "status": renderStatus(payload); break;
+  }
+};
+
+pane.addEventListener("scroll", () => {
+  clearTimeout(progressTimer);
+  if (!isRendered) return;
+  if (isPaged() && Math.abs(pane.scrollLeft - readingPage * pane.clientWidth) > 1) {
+    goToReadingPage(Math.round(pane.scrollLeft / Math.max(1, pane.clientWidth)));
+  }
+  progressTimer = setTimeout(reportProgress, 180);
+  scheduleVisible();
+}, { passive: true });
+pane.addEventListener("focusin", event => {
+  if (reviewDialog.open || restoringReviewFocus || !isPaged() || !isRendered || event.target === pane) return;
+  if (!(event.target instanceof Element)) return;
+  const page = pageForRect(event.target.getBoundingClientRect());
+  if (page !== readingPage) goToReadingPage(page);
+});
+function fitViewport(anchor) {
+  updateDivider();
+  fitReadingColumn();
+  if (isPaged() && !readingStage.hidden) restorePagedAnchor(anchor);
+  else if (anchor) restoreAnchor(pane, anchor);
+  scheduleVisible();
+}
+
+window.addEventListener("resize", () => {
+  fitViewport(isPaged() ? pageAnchor : pane.scrollTop > 0 ? readingAnchor() : null);
+});
+window.addEventListener("pagehide", () => {
+  reportProgress();
+  saveAppearance();
+});
+autoToggle.addEventListener("change", () => {
+  send("auto", { enabled: autoToggle.checked });
+  visibleKey = "";
+  scheduleVisible();
+});
+
+updateDivider();
+fitReadingColumn();
+new ResizeObserver(syncReadingStageHeight).observe(articleView);
+send("ready");
+</script>
+</body>
+</html>
