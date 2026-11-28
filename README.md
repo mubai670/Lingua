@@ -8,12 +8,12 @@ Lingua 是一款 Linux 桌面 EPUB 阅读器，面向希望边读英文原文、
 
 ## 下载 `.deb` 预发行版
 
-**v0.1.0-beta.1** 通过 GitHub Releases 分发。下载 `lingua-reader_0.1.0~beta1_all.deb` 和 `SHA256SUMS` 到同一目录。测试环境为 Ubuntu 22.04 amd64、WebKitGTK 4.0。[发布页和下载](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.1)
+**v0.1.0-beta.1** 通过 GitHub Releases 分发。下载 `lingua-reader_0.1.0-beta1_all.deb` 和 `SHA256SUMS` 到同一目录。测试环境为 Ubuntu 22.04 amd64、WebKitGTK 4.0。[发布页和下载](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.1)
 
 如果之前通过源码安装过 Lingua，请先按指南卸载原有用户级程序，保留阅读数据和模型。[`.deb` 安装与切换指南](docs/deb-release.md)
 
 ```sh
-sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0~beta1_all.deb
+sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0-beta1_all.deb
 ```
 
 安装成功后，从桌面应用菜单启动 **Lingua**，或运行 `/usr/bin/lingua`。翻译模型需另行配置。[翻译引擎配置](docs/translation-engines.md)

@@ -26,7 +26,7 @@ class DebPackageTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("dpkg-deb"), "requires dpkg-deb")
     def test_package_metadata_layout_and_launcher(self):
         package = build_deb.build_package(self.folder, version="0.1.0~beta1", epoch=1_750_000_000)
-        self.assertEqual(package.name, "lingua-reader_0.1.0~beta1_all.deb")
+        self.assertEqual(package.name, "lingua-reader_0.1.0-beta1_all.deb")
         info = subprocess.check_output(["dpkg-deb", "--field", str(package)], text=True)
         self.assertIn("Package: lingua-reader\n", info)
         self.assertIn("Version: 0.1.0~beta1\n", info)
@@ -82,13 +82,18 @@ class DebPackageTests(unittest.TestCase):
             shutil.copyfile(ROOT / filename, copy)
 
         with patch.object(build_deb, "ROOT", source), patch.dict(os.environ, {"SOURCE_DATE_EPOCH": "1750000000"}):
-            first = build_deb.build_package(self.folder / "one")
+            first = build_deb.build_package(self.folder / "one", version="0.2.0~rc1-1")
             database = source / "issue_reader" / "reader.sqlite3"
             database.write_bytes(b"user translation database")
             database.chmod(0o600)
             (source / "issue_reader" / "model.gguf").write_bytes(b"model weights")
-            second = build_deb.build_package(self.folder / "two")
+            second = build_deb.build_package(self.folder / "two", version="0.2.0~rc1-1")
 
+        self.assertEqual(second.name, "lingua-reader_0.2.0-rc1-1_all.deb")
+        self.assertEqual(
+            subprocess.check_output(["dpkg-deb", "--field", str(second), "Version"], text=True).strip(),
+            "0.2.0~rc1-1",
+        )
         self.assertEqual(first.read_bytes(), second.read_bytes())
         contents = subprocess.check_output(["dpkg-deb", "--contents", str(second)], text=True)
         self.assertNotIn("reader.sqlite3", contents)

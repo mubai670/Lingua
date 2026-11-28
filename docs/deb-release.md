@@ -1,6 +1,8 @@
 # Lingua `.deb` 预发行版
 
-`v0.1.0-beta.1` 的包名是 `lingua-reader`，文件名是 `lingua-reader_0.1.0~beta1_all.deb`。它通过 GitHub Releases 分发，未收录在 Ubuntu 官方软件源，也没有 PPA。请先下载 `.deb`，再用 APT 安装本地文件。[GitHub 发布页](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.1)
+`v0.1.0-beta.1` 的包名是 `lingua-reader`，文件名是 `lingua-reader_0.1.0-beta1_all.deb`。它通过 GitHub Releases 分发，未收录在 Ubuntu 官方软件源，也没有 PPA。请先下载 `.deb`，再用 APT 安装本地文件。[GitHub 发布页](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.1)
+
+为兼容 GitHub 下载文件名，文件名使用 `0.1.0-beta1`；包内 Debian 版本仍为 `0.1.0~beta1`，确保测试版排在正式版之前。
 
 ## 从源码安装切换到 `.deb`
 
@@ -16,11 +18,11 @@ python3 scripts/install.py --uninstall
 
 ## 下载、校验与安装
 
-1. 从发布页下载两个文件 `lingua-reader_0.1.0~beta1_all.deb` 和 `SHA256SUMS`，放入同一个目录。[下载发布文件](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.1)
+1. 从发布页下载两个文件 `lingua-reader_0.1.0-beta1_all.deb` 和 `SHA256SUMS`，放入同一个目录。[下载发布文件](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.1)
 2. 在下载目录校验后安装。只有校验成功才会执行安装。
 
    ```sh
-   sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0~beta1_all.deb
+   sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0-beta1_all.deb
    ```
 
 3. 在桌面应用菜单打开 **Lingua**，也可从终端启动。系统程序位于 `/usr/share/lingua/`，启动命令为 `/usr/bin/lingua`。
@@ -49,7 +51,7 @@ sudo apt remove lingua-reader
 python3 scripts/build-deb.py --output-dir dist --version 0.1.0~beta1
 ```
 
-输出为 `dist/lingua-reader_0.1.0~beta1_all.deb`。构建脚本默认使用当前 Git 提交的时间作为 `SOURCE_DATE_EPOCH`，也可通过该环境变量指定时间戳。复现包时请使用相同提交、版本、时间戳和打包工具。
+输出为 `dist/lingua-reader_0.1.0-beta1_all.deb`。构建脚本默认使用当前 Git 提交的时间作为 `SOURCE_DATE_EPOCH`，也可通过该环境变量指定时间戳。复现包时请使用相同提交、版本、时间戳和打包工具。
 
 本次已通过 19 项单元测试，并在隔离环境验证 `dpkg` 安装、重装、从构造的较低版本升级、移除和清除。已验证环境为 Ubuntu 22.04 amd64、WebKitGTK 4.0。包依赖允许 WebKitGTK 4.1。Ubuntu 24.04 和 WebKitGTK 4.1 尚未经实际运行验证。
 

@@ -134,7 +134,8 @@ def build_package(output_dir, version=None, epoch=None):
     epoch = source_epoch(epoch)
     output_dir = Path(output_dir).expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    destination = output_dir / f"{PACKAGE}_{version}_all.deb"
+    asset_version = version.replace("~", "-")
+    destination = output_dir / f"{PACKAGE}_{asset_version}_all.deb"
     if destination.is_symlink():
         raise ValueError(f"The output package may not be a symbolic link: {destination}")
 
