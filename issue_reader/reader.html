@@ -1645,7 +1645,7 @@ function updateSidebarTitleStatus(item, state, message) {
 
 function receiveTitleTranslation(payload) {
   const item = sidebarItems[payload.article];
-  if (!item || payload.title !== item.title || !["pending", "done", "error"].includes(payload.status)) return;
+  if (!item || payload.title !== item.title || !["idle", "pending", "done", "error"].includes(payload.status)) return;
   const anchor = sidebarAnchor();
   if (payload.status === "done") showContentsTranslation(payload.article, payload.text);
   updateSidebarTitleStatus(item, payload.status, payload.text);
@@ -2174,8 +2174,15 @@ function attachTranslation(parent, index, cachedText, panelClass = "", initialRe
   updateTranslation(record, cachedText ? "done" : "idle", cachedText);
 }
 
-function updateTranslation(record, status, value) {
+function updateTranslation(record, status, value, recovery = {}) {
   const labels = { pending: "翻译中…", partial: "翻译中…", done: "中文译文", error: "翻译失败" };
+  if (status === "error") {
+    if (Number.isFinite(recovery.retryIn) && recovery.retryIn > 0) {
+      labels.error = `翻译失败，${recovery.retryIn} 秒后自动重试`;
+    } else if (recovery.retryExhausted) {
+      labels.error = "翻译失败，自动重试次数已用完";
+    }
+  }
   const text = typeof value === "string" ? value : "";
   record.panel.dataset.state = status;
   record.button.hidden = status !== "idle";
@@ -2503,7 +2510,8 @@ function flushTranslations() {
   const anchor = isPaged() && pageAnchor ? pageAnchor : readingAnchor();
   for (const [index, payload] of incomingTranslations) {
     const record = translationBlocks.get(index);
-    if (record) updateTranslation(record, payload.status, payload.text);
+    if (record) updateTranslation(record, payload.status, payload.text, payload);
+    if (payload.status === "idle") visibleKey = "";
     if (index === -2 && payload.status === "done") {
       showContentsTranslation(activeArticle, payload.text);
     }

@@ -25,11 +25,11 @@ class DebPackageTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("dpkg-deb"), "requires dpkg-deb")
     def test_package_metadata_layout_and_launcher(self):
-        package = build_deb.build_package(self.folder, version="0.1.0~beta1", epoch=1_750_000_000)
-        self.assertEqual(package.name, "lingua-reader_0.1.0-beta1_all.deb")
+        package = build_deb.build_package(self.folder, epoch=1_750_000_000)
+        self.assertEqual(package.name, "lingua-reader_0.1.0-beta2_all.deb")
         info = subprocess.check_output(["dpkg-deb", "--field", str(package)], text=True)
         self.assertIn("Package: lingua-reader\n", info)
-        self.assertIn("Version: 0.1.0~beta1\n", info)
+        self.assertIn("Version: 0.1.0~beta2\n", info)
         self.assertIn("Architecture: all\n", info)
         self.assertIn(
             "Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, "
@@ -71,7 +71,7 @@ class DebPackageTests(unittest.TestCase):
             self.assertIn(b"/usr/share/lingua/tools/requirements-argos.txt", guide)
             self.assertIn(b"/usr/share/doc/lingua-reader/examples/hy-mt2.service", guide)
             changelog = archive.extractfile(files["usr/share/doc/lingua-reader/changelog.gz"]).read()
-            self.assertIn(b"lingua-reader (0.1.0~beta1)", gzip.decompress(changelog))
+            self.assertIn(b"lingua-reader (0.1.0~beta2)", gzip.decompress(changelog))
 
     @unittest.skipUnless(shutil.which("dpkg-deb"), "requires dpkg-deb")
     def test_reproducible_package_excludes_private_model_and_database_files(self):

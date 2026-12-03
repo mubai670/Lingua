@@ -49,10 +49,16 @@ _HY_ALIAS = "hy-mt2-7b"
 _HY_PROMPT = "将以下文本翻译为简体中文，注意只需要输出翻译后的结果，不要额外解释：\n\n"
 _HY_OUTPUT_LABEL = re.compile(r"^(?:简体中文译文|中文译文|译文|翻译)\s*[:：]\s*")
 _HY_ACRONYM = re.compile(r"[A-Z][A-Z0-9&./+-]{0,7}")
+# A long run or a short ASCII cycle is much less likely to be prose than a repeated word.
+_HY_REPETITIVE_RUN = re.compile(r"(?P<char>\S)(?P=char){47,}|(?P<unit>[!-~]{2,4})(?P=unit){31,}")
 
 
 class TranslationError(Exception):
     """A translation problem with a message suitable for the reader UI."""
+
+    def __init__(self, *args: object, retryable: bool = False):
+        super().__init__(*args)
+        self.retryable = retryable
 
 
 def _expand_currency_amount(match: re.Match[str]) -> str:
@@ -162,7 +168,9 @@ def _hy_service(*args: str) -> subprocess.CompletedProcess[str]:
             text=True,
             timeout=4,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired as exc:
+        raise TranslationError("本机 Hy-MT2 服务管理响应超时，请稍后重试。", retryable=True) from exc
+    except OSError as exc:
         raise TranslationError("无法连接本机 Hy-MT2 服务，请稍后重试。") from exc
 
 
@@ -179,6 +187,8 @@ def _ensure_hy_ready(cancelled: Callable[[], bool] | None) -> None:
     if state.get("ActiveState") == "inactive":
         if _hy_service("start", "--no-block").returncode:
             raise TranslationError("无法启动本机 Hy-MT2 翻译服务，请稍后重试。")
+    elif state.get("ActiveState") == "deactivating":
+        raise TranslationError("本机 Hy-MT2 翻译服务正在停止，请稍后重试。", retryable=True)
     elif state.get("ActiveState") not in {"active", "activating", "reloading"}:
         raise TranslationError("本机 Hy-MT2 翻译服务暂时不可用，请稍后重试。")
 
@@ -188,7 +198,7 @@ def _ensure_hy_ready(cancelled: Callable[[], bool] | None) -> None:
         if _hy_health():
             return
         time.sleep(0.25)
-    raise TranslationError("Hy-MT2 模型加载超时，请稍后重试。")
+    raise TranslationError("Hy-MT2 模型加载超时，请稍后重试。", retryable=True)
 
 
 def translate_hy(
@@ -225,6 +235,7 @@ def translate_hy(
 
     validate_chinese = short_title or len(_ENGLISH_WORD.findall(source)) >= 3
     unchanged_acronym = short_title and _HY_ACRONYM.fullmatch(source) is not None
+    source_compact = "".join(source.split())
     raw = ""
     displayed = ""
     finished = False
@@ -236,8 +247,10 @@ def translate_hy(
             with connection.getresponse() as response:
                 if response.status == 400:
                     raise TranslationError("Hy-MT2 无法处理这段文字，请尝试分段翻译。")
+                if 500 <= response.status < 600:
+                    raise TranslationError("Hy-MT2 翻译服务暂时不可用，请稍后重试。", retryable=True)
                 if response.status != 200:
-                    raise TranslationError("Hy-MT2 翻译服务暂时不可用，请稍后重试。")
+                    raise TranslationError("Hy-MT2 服务拒绝了翻译请求，请检查模型和服务配置。")
 
                 for line in response:
                     _check_cancelled(cancelled)
@@ -247,17 +260,28 @@ def translate_hy(
                     if data == b"[DONE]":
                         break
                     event = json.loads(data)
-                    if event.get("error"):
-                        raise TranslationError("Hy-MT2 翻译遇到错误，请重试。")
+                    error = event.get("error")
+                    if error:
+                        code = error.get("code") if isinstance(error, dict) else None
+                        raise TranslationError(
+                            "Hy-MT2 翻译遇到错误，请重试。",
+                            retryable=type(code) is int and 500 <= code < 600,
+                        )
 
                     for choice in event.get("choices", []):
+                        fragment = choice.get("delta", {}).get("content")
+                        if fragment is not None and not isinstance(fragment, str):
+                            raise ValueError("Invalid response text")
+                        if fragment:
+                            raw += fragment
+                            if any(run[0] not in source_compact for run in _HY_REPETITIVE_RUN.finditer(raw)):
+                                raise TranslationError("Hy-MT2 返回了异常的重复内容。请重启本地翻译服务后重试。")
                         finish_reason = choice.get("finish_reason")
                         if finish_reason == "length":
                             if short_title:
                                 raise TranslationError("Hy-MT2 未能生成简短的栏目译名，请重试。")
                             raise TranslationError("译文超过 Hy-MT2 的输出上限，请分段翻译。")
                         finished = finished or finish_reason == "stop"
-                        raw += choice.get("delta", {}).get("content") or ""
                     current = _HY_OUTPUT_LABEL.sub("", raw.strip()).strip()
                     if current and current != displayed and (
                         not validate_chinese or _CHINESE.search(current)
@@ -266,10 +290,10 @@ def translate_hy(
                             on_delta(current)
                         displayed = current
         except TimeoutError as exc:
-            raise TranslationError("Hy-MT2 翻译响应超时，请重试。") from exc
-        except (OSError, http.client.HTTPException) as exc:
-            raise TranslationError("与本机 Hy-MT2 服务的连接中断，请重试。") from exc
-        except (AttributeError, TypeError, ValueError) as exc:
+            raise TranslationError("Hy-MT2 翻译响应超时，请重试。", retryable=True) from exc
+        except (OSError, http.client.IncompleteRead) as exc:
+            raise TranslationError("与本机 Hy-MT2 服务的连接中断，请重试。", retryable=True) from exc
+        except (http.client.HTTPException, AttributeError, TypeError, ValueError) as exc:
             raise TranslationError("Hy-MT2 返回的译文格式异常，请重试。") from exc
 
     _check_cancelled(cancelled)

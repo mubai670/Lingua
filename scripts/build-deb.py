@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "lingua-reader"
-DEFAULT_VERSION = "0.1.0~beta1"
+DEFAULT_VERSION = "0.1.0~beta2"
 FALLBACK_EPOCH = 1_795_837_632
 MAINTAINER = "mubai670 <246828276+mubai670@users.noreply.github.com>"
 HOMEPAGE = "https://github.com/mubai670/Lingua"
@@ -95,7 +95,7 @@ def stage_package(tree, version, epoch):
     date = format_datetime(datetime.fromtimestamp(epoch, timezone.utc))
     changelog = (
         f"{PACKAGE} ({version}) unstable; urgency=medium\n\n"
-        "  * Package Lingua for Ubuntu desktop systems.\n\n"
+        "  * Recover automatic translation after transient failures and detect repetitive model output.\n\n"
         f" -- {MAINTAINER}  {date}\n"
     )
     write_file(tree / DOC_DIRECTORY / "changelog.gz", gzip.compress(changelog.encode(), mtime=0))

@@ -9,7 +9,7 @@ import math
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import gi
@@ -32,6 +32,7 @@ APP_NAME = "Lingua"
 APP_DIR = Path(__file__).resolve().parent
 DEFAULT_ENGINE = "hy"
 ENGINE_MODELS = {"hy": (HY_MODEL, HY_CACHE_VERSION), "argos": (MODEL, CACHE_VERSION)}
+AUTO_RETRY_DELAYS = (5, 15)
 APPEARANCE_RANGES = {
     "sidebarWidth": (295, 200, 560),
     "sidebarFontSize": (13, 11, 24),
@@ -47,6 +48,8 @@ class TranslationJob:
     engine: str
     section: int | None = None
     review_key: str | None = None
+    # Automatic attempts share the ordinary job identity for cache and batch deduplication.
+    auto_epoch: int | None = field(default=None, compare=False)
 
 
 @dataclass
@@ -87,7 +90,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
         self.load_sequence = 0
         self.ready = False
         self.closed = False
-        self.auto = self.store.setting("auto", True)
+        self.auto = bool(self.store.setting("auto", True))
         saved_appearance = self.store.setting("appearance")
         self.appearance = self.appearance_preferences(saved_appearance)
         if saved_appearance is not None and saved_appearance != self.appearance:
@@ -100,6 +103,9 @@ class ReaderWindow(Gtk.ApplicationWindow):
         self.section_queue: deque[int] = deque()
         self.title_batch: TitleBatch | None = None
         self.failed: dict[tuple[int, int], str] = {}
+        self.auto_retry_epoch = 0
+        self.auto_retry_attempts: dict[TranslationJob, int] = {}
+        self.auto_retry_timers: dict[TranslationJob, tuple[int, object]] = {}
         self.active: dict[str, tuple[TranslationJob, threading.Event]] = {}
         self.chooser = None
 
@@ -236,9 +242,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
                 self.select_engine(engine, self.offset(message.get("offset")), message.get("anchor"))
             return
         if action == "auto" and type(message.get("enabled")) is bool:
-            self.auto = message["enabled"]
-            self.store.set_setting("auto", self.auto)
-            self.next_translation()
+            self.set_auto_translation(message["enabled"])
             return
         if action in {"translate-all-titles", "cancel-all-titles"}:
             if message.get("engine") == self.engine:
@@ -608,6 +612,8 @@ class ReaderWindow(Gtk.ApplicationWindow):
         return False
 
     def invalidate_translations(self):
+        self.cancel_auto_retries()
+        self.auto_retry_attempts.clear()
         self.cancel_title_batch()
         self.generation += 1
         self.visible.clear()
@@ -700,6 +706,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
         self.store.set_setting(f"progress:{self.path}", [self.article_index, offset, anchor, identity])
 
     def select_article(self, index, offset, *, anchor=None):
+        self.cancel_auto_retries()
         self.showing_cover = False
         self.store.set_setting(f"reading_view:{self.path}", "article")
         self.article_index = index
@@ -726,9 +733,18 @@ class ReaderWindow(Gtk.ApplicationWindow):
             titleTranslatable=bool(self.source(-2)), subtitleTranslatable=bool(self.source(-1)),
             titleTranslation=self.cached(-2), subtitleTranslation=self.cached(-1),
         )
-        for (article_index, block), error in self.failed.items():
-            if article_index == index:
-                self.translation_update(self.job(block), "error", error)
+        for (article_index, block), error in list(self.failed.items()):
+            if article_index != index:
+                continue
+            job = self.job(block)
+            cached = self.cached(block)
+            if cached:
+                del self.failed[(article_index, block)]
+                if block == -2:
+                    self.translation_update(job, "done", cached)
+                continue
+            exhausted = self.auto_retry_attempts.get(job, 0) >= len(AUTO_RETRY_DELAYS)
+            self.translation_update(job, "error", error, retryExhausted=exhausted)
         active = self.active.get(self.engine)
         if active and not active[1].is_set():
             if active[0].review_key is not None:
@@ -765,8 +781,11 @@ class ReaderWindow(Gtk.ApplicationWindow):
     def cached_text(self, source, *, section=False):
         return self.store.translation(self.cache_key(source, self.engine, section=section)) if source else ""
 
-    def job(self, block, *, review_key=None):
-        return TranslationJob(self.generation, self.article_index, block, self.engine, review_key=review_key)
+    def job(self, block, *, review_key=None, automatic=False):
+        return TranslationJob(
+            self.generation, self.article_index, block, self.engine, review_key=review_key,
+            auto_epoch=self.auto_retry_epoch if automatic else None,
+        )
 
     def is_current(self, job):
         return (
@@ -793,14 +812,20 @@ class ReaderWindow(Gtk.ApplicationWindow):
 
         batch = self.title_batch = TitleBatch(len(sources), {})
         for job, source in sources.items():
+            previous_error = None
             if job.section is None:
-                self.failed.pop((job.article, job.block), None)
+                self.cancel_auto_retry(job)
+                previous_error = self.failed.pop((job.article, job.block), None)
             value = self.cached_text(source, section=job.section is not None)
             if value or not any(character.isalpha() for character in source):
                 batch.completed += 1
                 self.translation_update(job, "done", value or source)
             else:
                 batch.pending[job] = source
+                if previous_error is not None:
+                    if job.article == self.article_index:
+                        self.visible = [block for block in self.visible if block != job.block]
+                    self.translation_update(job, "idle")
         self.report_title_batch()
         # Let newly reported viewport work enter the queue first.
         if batch.pending:
@@ -856,6 +881,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
         if not self.source(block_index):
             return
         job = self.job(block_index)
+        self.cancel_auto_retry(job)
         value = self.cached(block_index)
         if value:
             self.complete_translation(job, "done", value)
@@ -863,6 +889,8 @@ class ReaderWindow(Gtk.ApplicationWindow):
         active = self.active.get(self.engine)
         if active and active[0] == job and not active[1].is_set():
             self.keep_requested_title(job)
+            if active[0].auto_epoch is not None:
+                self.active[self.engine] = (job, active[1])
             return
         if job not in self.manual:
             self.failed.pop((self.article_index, block_index), None)
@@ -922,6 +950,76 @@ class ReaderWindow(Gtk.ApplicationWindow):
                 source=source, status=status, text=text, current=current, **versions,
             )
 
+    def set_auto_translation(self, enabled):
+        if self.auto == enabled:
+            return
+        self.auto = enabled
+        self.store.set_setting("auto", enabled)
+        self.cancel_auto_retries(notify=not enabled)
+        if enabled:
+            self.auto_retry_attempts.clear()
+            self.visible.clear()
+            failed = list(self.failed)
+            self.failed.clear()
+            for article, block in failed:
+                job = TranslationJob(self.generation, article, block, self.engine)
+                self.translation_update(job, "idle")
+        else:
+            active = self.active.get(self.engine)
+            if active:
+                job, cancel = active
+                if job.auto_epoch is not None and not self.title_batch_includes(job):
+                    cancel.set()
+                    self.translation_update(job, "idle")
+        self.next_translation()
+
+    def title_batch_includes(self, job):
+        return self.title_batch is not None and job in self.title_batch.pending
+
+    def cancel_auto_retry(self, job):
+        scheduled = self.auto_retry_timers.pop(job, None)
+        if scheduled is not None:
+            GLib.source_remove(scheduled[0])
+
+    def cancel_auto_retries(self, *, notify=False):
+        self.auto_retry_epoch += 1
+        for job in list(self.auto_retry_timers):
+            self.cancel_auto_retry(job)
+            error = self.failed.get((job.article, job.block))
+            if notify and error is not None:
+                self.translation_update(job, "error", error)
+
+    def can_auto_retry(self, job):
+        return (
+            self.auto and not self.closed and not self.showing_cover
+            and job.auto_epoch == self.auto_retry_epoch and self.is_current(job)
+        )
+
+    def schedule_auto_retry(self, job, retryable):
+        if not retryable or not self.can_auto_retry(job) or self.title_batch_includes(job):
+            return {}
+        attempt = self.auto_retry_attempts.get(job, 0)
+        if attempt >= len(AUTO_RETRY_DELAYS):
+            return {"retryExhausted": True}
+        delay = AUTO_RETRY_DELAYS[attempt]
+        token = object()
+        source = GLib.timeout_add(round(delay * 1000), self.release_auto_retry, job, token)
+        self.auto_retry_timers[job] = (source, token)
+        return {"retryIn": delay}
+
+    def release_auto_retry(self, job, token):
+        scheduled = self.auto_retry_timers.get(job)
+        if scheduled is None or scheduled[1] is not token:
+            return False
+        del self.auto_retry_timers[job]
+        if not self.can_auto_retry(job) or self.failed.pop((job.article, job.block), None) is None:
+            return False
+        self.auto_retry_attempts[job] = self.auto_retry_attempts.get(job, 0) + 1
+        # Discard the previous report. An idle update asks the view to send its current viewport.
+        self.visible = [block for block in self.visible if block != job.block]
+        self.translation_update(job, "idle")
+        return False
+
     def next_translation(self):
         if self.closed or self.engine in self.active:
             return
@@ -930,11 +1028,11 @@ class ReaderWindow(Gtk.ApplicationWindow):
             source = self.source(job.block)
             if source and self.is_current(job) and self.start_translation(job, source):
                 return
-        if self.auto:
+        if self.auto and not self.showing_cover:
             for block_index in self.visible:
                 source = self.source(block_index)
                 if source and (self.article_index, block_index) not in self.failed:
-                    if self.start_translation(self.job(block_index), source):
+                    if self.start_translation(self.job(block_index, automatic=True), source):
                         return
         while self.section_queue:
             section = self.section_queue.popleft()
@@ -984,7 +1082,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
             else:
                 result = translate(source, callback)
         except TranslationError as exc:
-            GLib.idle_add(self.translation_finished, job, key, cancel, "", str(exc))
+            GLib.idle_add(self.translation_finished, job, key, cancel, "", str(exc), exc.retryable)
         except Exception:
             logging.exception("Could not translate block")
             GLib.idle_add(self.translation_finished, job, key, cancel, "", "翻译失败，请重试。")
@@ -995,7 +1093,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
         if not cancel.is_set() and self.active.get(job.engine) == (job, cancel):
             self.translation_update(job, "partial", value)
 
-    def translation_update(self, job, status, text=""):
+    def translation_update(self, job, status, text="", **fields):
         if job.generation != self.generation or job.engine != self.engine:
             return
         if job.section is not None:
@@ -1005,7 +1103,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
                     title=self.sections[job.section]["title"], status=status, text=text,
                 )
             return
-        if job.block == -2 and status in {"pending", "done", "error"}:
+        if job.block == -2 and status in {"idle", "pending", "done", "error"}:
             self.send(
                 "title-translation", engine=job.engine, article=job.article,
                 title=self.articles[job.article][1]["title"], status=status, text=text,
@@ -1013,10 +1111,10 @@ class ReaderWindow(Gtk.ApplicationWindow):
         if job.article == self.article_index:
             self.send(
                 "translation", engine=job.engine, article=job.article, block=job.block,
-                status=status, text=text,
+                status=status, text=text, **fields,
             )
 
-    def complete_translation(self, job, status, text):
+    def complete_translation(self, job, status, text, **fields):
         batch = self.title_batch
         source = batch.pending.get(job) if batch is not None else None
         targets = [job] if source is None else [
@@ -1030,7 +1128,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
                     self.failed[location] = text
                 else:
                     self.failed.pop(location, None)
-            self.translation_update(target, status, text)
+            self.translation_update(target, status, text, **(fields if target == job else {}))
         if source is None:
             return
         for target in targets:
@@ -1043,12 +1141,12 @@ class ReaderWindow(Gtk.ApplicationWindow):
             batch.failed += len(targets)
         self.report_title_batch()
 
-    def translation_finished(self, job, key, cancel, result, error):
+    def translation_finished(self, job, key, cancel, result, error, retryable=False):
         if self.closed:
             return
         if self.active.get(job.engine) != (job, cancel):
             return
-        self.active.pop(job.engine)
+        job, _ = self.active.pop(job.engine)
         if job.review_key is not None:
             if not cancel.is_set():
                 if not result:
@@ -1062,7 +1160,12 @@ class ReaderWindow(Gtk.ApplicationWindow):
             if not cancel.is_set():
                 self.complete_translation(job, "done", self.store.translation(key))
         elif not cancel.is_set():
-            self.complete_translation(job, "error", error)
+            if (job.auto_epoch is not None and job.auto_epoch != self.auto_retry_epoch
+                    and not self.title_batch_includes(job)):
+                if self.is_current(job):
+                    self.translation_update(job, "idle")
+            else:
+                self.complete_translation(job, "error", error, **self.schedule_auto_retry(job, retryable))
         self.next_translation()
 
 
