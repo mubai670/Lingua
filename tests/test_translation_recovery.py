@@ -55,6 +55,7 @@ class ReaderFixture:
         self.sections = []
         self.visible = []
         self.active = {}
+        self.hy_restart_cancel = None
         self.manual = deque()
         self.section_queue = deque()
         self.title_batch = None
@@ -143,7 +144,10 @@ class AutomaticTranslationRecoveryTests(unittest.TestCase):
 
     def test_auto_off_then_on_clears_ordinary_error_states_and_preserves_cache(self):
         reader = self.reader
-        reader.failed.update({(0, -2): "title failure", (0, -1): "subtitle failure"})
+        reader.failed.update({
+            (0, -2): app.TranslationFailure("title failure"),
+            (0, -1): app.TranslationFailure("subtitle failure"),
+        })
         key = reader.cache_key(reader.source(1), reader.engine)
         reader.translations[key] = "既有译文"
         self.see(0)

@@ -24,7 +24,7 @@ from gi.repository import Gio, GLib, Gtk, WebKit2
 from epub import load_issue
 from storage import ReaderStore, StorageError
 from translate import (
-    CACHE_VERSION, HY_CACHE_VERSION, HY_MODEL, MODEL, TranslationError, translate, translate_hy,
+    CACHE_VERSION, HY_CACHE_VERSION, HY_MODEL, MODEL, TranslationError, restart_hy, translate, translate_hy,
 )
 
 APP_ID = "local.issue.Reader"
@@ -50,6 +50,12 @@ class TranslationJob:
     review_key: str | None = None
     # Automatic attempts share the ordinary job identity for cache and batch deduplication.
     auto_epoch: int | None = field(default=None, compare=False)
+
+
+@dataclass(frozen=True)
+class TranslationFailure:
+    text: str
+    restart_recommended: bool = False
 
 
 @dataclass
@@ -102,11 +108,12 @@ class ReaderWindow(Gtk.ApplicationWindow):
         self.manual: deque[TranslationJob] = deque()
         self.section_queue: deque[int] = deque()
         self.title_batch: TitleBatch | None = None
-        self.failed: dict[tuple[int, int], str] = {}
+        self.failed: dict[tuple[int, int], TranslationFailure] = {}
         self.auto_retry_epoch = 0
         self.auto_retry_attempts: dict[TranslationJob, int] = {}
         self.auto_retry_timers: dict[TranslationJob, tuple[int, object]] = {}
         self.active: dict[str, tuple[TranslationJob, threading.Event]] = {}
+        self.hy_restart_cancel: threading.Event | None = None
         self.chooser = None
 
         manager = WebKit2.UserContentManager()
@@ -188,6 +195,9 @@ class ReaderWindow(Gtk.ApplicationWindow):
         if action == "storage-settings":
             self.storage_settings()
             return
+        if action == "restart-hy":
+            self.request_hy_restart()
+            return
         if action not in {"appearance"} and (
             message.get("issue") != (str(self.path) if self.path else None)
             or message.get("revision") != self.document_revision
@@ -243,6 +253,10 @@ class ReaderWindow(Gtk.ApplicationWindow):
             return
         if action == "auto" and type(message.get("enabled")) is bool:
             self.set_auto_translation(message["enabled"])
+            return
+        if self.engine == "hy" and self.hy_restart_cancel is not None and action in {
+            "translate", "retranslate", "translate-section", "translate-all-titles",
+        }:
             return
         if action in {"translate-all-titles", "cancel-all-titles"}:
             if message.get("engine") == self.engine:
@@ -744,7 +758,10 @@ class ReaderWindow(Gtk.ApplicationWindow):
                     self.translation_update(job, "done", cached)
                 continue
             exhausted = self.auto_retry_attempts.get(job, 0) >= len(AUTO_RETRY_DELAYS)
-            self.translation_update(job, "error", error, retryExhausted=exhausted)
+            self.translation_update(
+                job, "error", error.text, retryExhausted=exhausted,
+                restartRecommended=error.restart_recommended,
+            )
         active = self.active.get(self.engine)
         if active and not active[1].is_set():
             if active[0].review_key is not None:
@@ -843,7 +860,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
             completed=batch.completed, failed=batch.failed,
         )
 
-    def cancel_title_batch(self):
+    def cancel_title_batch(self, message=""):
         batch, self.title_batch = self.title_batch, None
         if batch is None:
             return
@@ -852,7 +869,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
             job, cancel = active
             cancel.set()
             self.translation_update(job, "idle")
-        self.send("titles-progress", engine=self.engine, status="idle", total=0, completed=0, failed=0)
+        self.send("titles-progress", engine=self.engine, status="idle", total=0, completed=0, failed=0, message=message)
 
     def keep_requested_title(self, job):
         if self.title_batch is not None and self.title_batch.working == job:
@@ -931,7 +948,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
             active[1].set()
         self.review_update(job, "selected")
 
-    def review_update(self, job, status, text=""):
+    def review_update(self, job, status, text="", *, restart_recommended=False):
         if job.generation != self.generation or job.engine != self.engine or self.article_index < 0:
             return
         source = self.source(job.block, article_index=job.article)
@@ -947,8 +964,83 @@ class ReaderWindow(Gtk.ApplicationWindow):
                 self.translation_update(self.job(index), "done", current)
             self.send(
                 "translation-review", engine=job.engine, article=self.article_index, block=index,
-                source=source, status=status, text=text, current=current, **versions,
+                source=source, status=status, text=text, current=current,
+                restartRecommended=restart_recommended, **versions,
             )
+
+    def request_hy_restart(self):
+        if self.closed or self.hy_restart_cancel is not None:
+            return
+        if self.engine != "hy":
+            self.send("hy-service", state="idle", text="")
+            return
+        cancel = self.hy_restart_cancel = threading.Event()
+        self.send("hy-service", state="restarting", text="正在重启 Hy-MT2 并等待模型加载…")
+        self.interrupt_hy_translations()
+        try:
+            threading.Thread(target=self.run_hy_restart, args=(cancel,), daemon=True).start()
+        except RuntimeError:
+            logging.exception("Could not start Hy-MT2 restart worker")
+            self.finish_hy_restart(cancel, "无法启动 Hy-MT2 重启任务，请重试。")
+
+    def interrupt_hy_translations(self):
+        active = self.active.pop("hy", None)
+        interrupted = list(self.manual)
+        self.manual.clear()
+        if active is not None:
+            job, cancel = active
+            cancel.set()
+            interrupted.append(job)
+        interrupted.extend(
+            TranslationJob(self.generation, -1, -1, "hy", section) for section in self.section_queue
+        )
+        self.section_queue.clear()
+        self.cancel_title_batch("已停止标题翻译，保留已译标题。")
+        self.cancel_auto_retries(notify=True)
+        self.visible.clear()
+        for job in interrupted:
+            if job.review_key is not None:
+                self.review_update(job, "error", "Hy-MT2 重启中断了这次重译，可再次重译。")
+            elif job.section is not None:
+                self.translation_update(job, "error", "Hy-MT2 重启中断了栏目翻译，可再次重试。")
+            else:
+                self.translation_update(job, "idle")
+
+    def run_hy_restart(self, cancel):
+        try:
+            restart_hy(cancelled=cancel.is_set)
+        except TranslationError as exc:
+            GLib.idle_add(self.finish_hy_restart, cancel, str(exc))
+        except Exception:
+            logging.exception("Could not restart Hy-MT2")
+            GLib.idle_add(self.finish_hy_restart, cancel, "无法重启 Hy-MT2，请检查本机服务后重试。")
+        else:
+            GLib.idle_add(self.finish_hy_restart, cancel)
+
+    def finish_hy_restart(self, cancel, error=""):
+        if self.closed or self.hy_restart_cancel is not cancel or cancel.is_set():
+            return
+        self.hy_restart_cancel = None
+        if self.engine == "hy":
+            self.visible.clear()
+            if not error:
+                self.reset_failed_translations()
+        if error:
+            self.send("hy-service", state="error", text=error)
+        else:
+            self.send("hy-service", state="ready", text="Hy-MT2 已重启，可以继续翻译。")
+
+    def cancel_hy_restart(self):
+        cancel, self.hy_restart_cancel = self.hy_restart_cancel, None
+        if cancel is not None:
+            cancel.set()
+
+    def reset_failed_translations(self):
+        self.auto_retry_attempts.clear()
+        failed = list(self.failed)
+        self.failed.clear()
+        for article, block in failed:
+            self.translation_update(TranslationJob(self.generation, article, block, self.engine), "idle")
 
     def set_auto_translation(self, enabled):
         if self.auto == enabled:
@@ -957,13 +1049,8 @@ class ReaderWindow(Gtk.ApplicationWindow):
         self.store.set_setting("auto", enabled)
         self.cancel_auto_retries(notify=not enabled)
         if enabled:
-            self.auto_retry_attempts.clear()
             self.visible.clear()
-            failed = list(self.failed)
-            self.failed.clear()
-            for article, block in failed:
-                job = TranslationJob(self.generation, article, block, self.engine)
-                self.translation_update(job, "idle")
+            self.reset_failed_translations()
         else:
             active = self.active.get(self.engine)
             if active:
@@ -987,7 +1074,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
             self.cancel_auto_retry(job)
             error = self.failed.get((job.article, job.block))
             if notify and error is not None:
-                self.translation_update(job, "error", error)
+                self.translation_update(job, "error", error.text, restartRecommended=error.restart_recommended)
 
     def can_auto_retry(self, job):
         return (
@@ -1021,7 +1108,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
         return False
 
     def next_translation(self):
-        if self.closed or self.engine in self.active:
+        if self.closed or self.engine in self.active or (self.engine == "hy" and self.hy_restart_cancel is not None):
             return
         while self.manual:
             job = self.manual.popleft()
@@ -1082,7 +1169,9 @@ class ReaderWindow(Gtk.ApplicationWindow):
             else:
                 result = translate(source, callback)
         except TranslationError as exc:
-            GLib.idle_add(self.translation_finished, job, key, cancel, "", str(exc), exc.retryable)
+            GLib.idle_add(
+                self.translation_finished, job, key, cancel, "", str(exc), exc.retryable, exc.restart_recommended,
+            )
         except Exception:
             logging.exception("Could not translate block")
             GLib.idle_add(self.translation_finished, job, key, cancel, "", "翻译失败，请重试。")
@@ -1125,10 +1214,11 @@ class ReaderWindow(Gtk.ApplicationWindow):
             if target.generation == self.generation and target.section is None:
                 location = (target.article, target.block)
                 if status == "error":
-                    self.failed[location] = text
+                    self.failed[location] = TranslationFailure(text, fields.get("restartRecommended", False))
                 else:
                     self.failed.pop(location, None)
-            self.translation_update(target, status, text, **(fields if target == job else {}))
+            options = fields if target == job else {"restartRecommended": fields.get("restartRecommended", False)}
+            self.translation_update(target, status, text, **options)
         if source is None:
             return
         for target in targets:
@@ -1141,7 +1231,7 @@ class ReaderWindow(Gtk.ApplicationWindow):
             batch.failed += len(targets)
         self.report_title_batch()
 
-    def translation_finished(self, job, key, cancel, result, error, retryable=False):
+    def translation_finished(self, job, key, cancel, result, error, retryable=False, restart_recommended=False):
         if self.closed:
             return
         if self.active.get(job.engine) != (job, cancel):
@@ -1150,7 +1240,9 @@ class ReaderWindow(Gtk.ApplicationWindow):
         if job.review_key is not None:
             if not cancel.is_set():
                 if not result:
-                    self.review_update(job, "error", error or "重新翻译失败，请重试。")
+                    self.review_update(
+                        job, "error", error or "重新翻译失败，请重试。", restart_recommended=restart_recommended,
+                    )
                 elif self.store.set_candidate(key, result):
                     self.review_update(job, "ready")
                 else:
@@ -1165,7 +1257,10 @@ class ReaderWindow(Gtk.ApplicationWindow):
                 if self.is_current(job):
                     self.translation_update(job, "idle")
             else:
-                self.complete_translation(job, "error", error, **self.schedule_auto_retry(job, retryable))
+                self.complete_translation(
+                    job, "error", error, restartRecommended=restart_recommended,
+                    **self.schedule_auto_retry(job, retryable),
+                )
         self.next_translation()
 
 
@@ -1199,6 +1294,7 @@ class ReaderApplication(Gtk.Application):
 
     def on_close(self, _window):
         self.window.closed = True
+        self.window.cancel_hy_restart()
         self.window.invalidate_translations()
         if self.window.chooser is not None:
             self.window.chooser.destroy()

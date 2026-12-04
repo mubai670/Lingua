@@ -133,6 +133,17 @@ input:focus-visible + .switch-track {
   font-size: 12px;
 }
 .status[data-error="true"] { color: var(--accent-hover); }
+.engine-tools { display: flex; align-items: center; gap: 7px; }
+.hy-restart-button { min-width: 93px; padding-inline: 7px; font-size: 13px; }
+.hy-service-status {
+  margin: 0;
+  padding: 4px 15px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.hy-service-status[data-state="error"] { color: var(--accent-hover); }
 .engine-control, .auto-control {
   display: flex;
   align-items: center;
@@ -845,8 +856,12 @@ figure .caption { margin-top: 7px; }
 @media (max-width: 780px) {
   .brand-slogan { display: none; }
 }
+@media (max-width: 900px) {
+  .toolbar { gap: 9px; padding-inline: 15px; }
+  .engine-control > span { display: none; }
+  .toolbar > .open-button { padding-inline: 8px; }
+}
 @media (max-width: 740px) {
-  .toolbar { gap: 12px; padding-inline: 15px; }
   .brand { grid-template-columns: 34px auto; }
   .sidebar-header { padding-inline: 12px; }
   .contents { padding-inline: 8px; }
@@ -872,19 +887,23 @@ figure .caption { margin-top: 7px; }
   <button id="open-book" class="open-button" type="button">打开 EPUB</button>
   <button id="storage-settings" class="open-button" type="button">存储位置</button>
   <div id="app-status" class="status" role="status" aria-live="polite"></div>
-  <label class="engine-control">
-    <span>翻译引擎</span>
-    <select id="translation-engine" disabled>
-      <option value="hy" selected>Hy‑MT2 7B</option>
-      <option value="argos">Argos</option>
-    </select>
-  </label>
+  <div class="engine-tools">
+    <label class="engine-control">
+      <span>翻译引擎</span>
+      <select id="translation-engine" aria-label="翻译引擎" disabled>
+        <option value="hy" selected>Hy‑MT2 7B</option>
+        <option value="argos">Argos</option>
+      </select>
+    </label>
+    <button id="restart-hy" class="open-button hy-restart-button" type="button" disabled>重启 Hy‑MT2</button>
+  </div>
   <label class="auto-control">
     <input id="auto-translate" type="checkbox" role="switch" checked>
     <span class="switch-track" aria-hidden="true"></span>
     <span>自动翻译</span>
   </label>
 </header>
+<p class="hy-service-status" id="hy-service-status" data-state="idle" role="status" hidden></p>
 <nav class="issue-tabs" id="issue-tabs" aria-label="已打开的期刊" hidden></nav>
 </div>
 <div class="workspace" id="workspace">
@@ -1039,6 +1058,8 @@ const statusView = document.getElementById("app-status");
 const issueTabs = document.getElementById("issue-tabs");
 const storageSettings = document.getElementById("storage-settings");
 const engineSelect = document.getElementById("translation-engine");
+const restartHyButton = document.getElementById("restart-hy");
+const hyServiceStatus = document.getElementById("hy-service-status");
 const autoToggle = document.getElementById("auto-translate");
 const openButtons = [document.getElementById("open-book"), document.getElementById("open-empty")];
 const appearanceLimits = {
@@ -1089,6 +1110,7 @@ let activeArticle = null;
 let activeEngine = engineSelect.value;
 let requestedEngine = null;
 let engineReady = false;
+let hyServiceState = "idle";
 let appLoading = false;
 let awaitingEngineArticle = false;
 let isRendered = false;
@@ -1653,10 +1675,10 @@ function receiveTitleTranslation(payload) {
 }
 
 function updateTitlesProgress(payload) {
-  const { status, total = 0, completed = 0, failed = 0 } = payload;
+  const { status, total = 0, completed = 0, failed = 0, message = "" } = payload;
   if (!["running", "done", "idle"].includes(status)) return;
   const anchor = sidebarAnchor();
-  const stopped = status === "idle" && titlesStopping;
+  const stopped = status === "idle" && (titlesStopping || message);
   const restoreFocus = status !== "running" && (document.activeElement === cancelAllTitles || stopped);
   titlesRunning = status === "running";
   if (!titlesRunning) {
@@ -1673,7 +1695,7 @@ function updateTitlesProgress(payload) {
   titlesProgress.dataset.failed = String(failed > 0);
   titlesProgress.hidden = status === "idle" && !stopped;
   if (stopped) {
-    titlesProgress.textContent = "已停止，保留已译标题";
+    titlesProgress.textContent = message || "已停止，保留已译标题";
   } else if (status === "idle") {
     titlesProgress.textContent = "";
   } else if (status === "running" && !total) {
@@ -1692,7 +1714,7 @@ function resetTitlesProgress() {
 }
 
 translateAllTitles.addEventListener("click", () => {
-  if (!sidebarItems.length || titlesRunning || awaitingEngineArticle || appLoading) return;
+  if (!sidebarItems.length || titlesRunning || awaitingEngineArticle || appLoading || isHyRestarting()) return;
   const sections = [];
   for (const [section, record] of sidebarSections) {
     if (record.needsTranslation) sections.push({ section, title: record.title });
@@ -1716,6 +1738,7 @@ function updateSectionStatus(section, status, message) {
   section.status.title = status === "error" && typeof message === "string" ? message : "";
   section.status.hidden = !section.status.textContent;
   section.retry.hidden = status !== "error";
+  section.retry.disabled = isHyRestarting();
 }
 
 function receiveSectionTranslation(payload) {
@@ -1739,6 +1762,7 @@ function renderSectionTranslations(payload) {
 }
 
 function requestSectionTranslation(index, section) {
+  if (isHyRestarting()) return;
   section.requested = true;
   send("translate-section", { section: index, title: section.title, engine: activeEngine });
 }
@@ -1769,6 +1793,7 @@ function beginEngineChange(engine) {
     updateSectionStatus(section, "idle");
   }
   if (anchor) restoreAnchor(contents, anchor);
+  updateHyControls();
 }
 
 function receiveEngine(engine) {
@@ -1778,7 +1803,56 @@ function receiveEngine(engine) {
   if (engine !== activeEngine) beginEngineChange(engine);
   engineReady = true;
   engineSelect.disabled = appLoading;
+  updateHyControls();
 }
+
+function isHyRestarting() {
+  return activeEngine === "hy" && hyServiceState === "restarting";
+}
+
+function updateHyControls() {
+  const busy = isHyRestarting();
+  restartHyButton.disabled = !engineReady || activeEngine !== "hy" || busy;
+  restartHyButton.textContent = hyServiceState === "restarting" ? "重启中…" : "重启 Hy‑MT2";
+  translateAllTitles.disabled = appLoading || busy;
+  for (const section of sidebarSections.values()) section.retry.disabled = busy;
+  for (const record of translationBlocks.values()) {
+    updateTranslationButtons(record);
+    renderReviewControls(record);
+  }
+}
+
+function renderHyServiceStatus({ state, text }) {
+  if (!["idle", "restarting", "ready", "error"].includes(state)) return;
+  const anchor = isRendered ? (isPaged() ? pageAnchor : readingAnchor()) : null;
+  const height = hyServiceStatus.offsetHeight;
+  hyServiceState = state;
+  hyServiceStatus.dataset.state = state;
+  hyServiceStatus.textContent = typeof text === "string" ? text : "";
+  hyServiceStatus.hidden = !hyServiceStatus.textContent;
+  updateHyControls();
+  if (height !== hyServiceStatus.offsetHeight && (isRendered || showingCover)) fitViewport(anchor);
+  if (state === "error" && activeEngine === "hy") clearTimeout(visibleTimer);
+  if (state === "ready" && activeEngine === "hy") {
+    for (const record of translationBlocks.values()) {
+      const review = record.review;
+      if (review?.restartRecommended) {
+        resetReviewState(record, { candidate: review.candidate, previous: review.previousText });
+      }
+    }
+    if (openReview) renderTranslationReview();
+    visibleKey = "";
+    scheduleVisible();
+  }
+}
+
+function requestHyRestart() {
+  if (restartHyButton.disabled) return;
+  renderHyServiceStatus({ state: "restarting", text: "正在重启 Hy-MT2 并等待模型加载…" });
+  send("restart-hy");
+}
+
+restartHyButton.addEventListener("click", requestHyRestart);
 
 engineSelect.addEventListener("change", () => {
   if (engineSelect.disabled) return;
@@ -2095,6 +2169,7 @@ function renderIssue(payload) {
     if (needsTranslation) {
       setLabelTranslation(record, section.titleTranslation);
       retry.addEventListener("click", () => {
+        if (isHyRestarting()) return;
         const anchor = sidebarAnchor();
         topic.focus({ preventScroll: true });
         updateSectionStatus(record, "pending");
@@ -2142,11 +2217,20 @@ function renderIssue(payload) {
 }
 
 function requestTranslation(index) {
-  if (!isRendered || awaitingEngineArticle) return;
+  if (!isRendered || awaitingEngineArticle || isHyRestarting()) return;
   const record = translationBlocks.get(index);
   if (!record) return;
   updateTranslation(record, "pending", "");
   send("translate", { article: activeArticle, block: index, engine: activeEngine });
+}
+
+function makeRestartButton() {
+  const button = element("button", "translate-button", "重启 Hy‑MT2");
+  button.type = "button";
+  button.dataset.restartHy = "";
+  button.hidden = true;
+  button.addEventListener("click", requestHyRestart);
+  return button;
 }
 
 function attachTranslation(parent, index, cachedText, panelClass = "", initialReview = null) {
@@ -2164,14 +2248,21 @@ function attachTranslation(parent, index, cachedText, panelClass = "", initialRe
   retry.type = "button";
   retry.dataset.retry = index;
   retry.addEventListener("click", () => requestTranslation(index));
-  card.append(state, translated, retry);
+  const restart = makeRestartButton();
+  card.append(state, translated, retry, restart);
   panel.append(button, card);
   parent.append(panel);
 
-  const record = { parent, panel, button, card, state, translated, retry };
+  const record = { parent, panel, button, card, state, translated, retry, restart };
   if (index >= 0) attachReviewControls(record, index, initialReview);
   translationBlocks.set(index, record);
   updateTranslation(record, cachedText ? "done" : "idle", cachedText);
+}
+
+function updateTranslationButtons(record) {
+  const busy = isHyRestarting();
+  record.button.disabled = record.retry.disabled = record.restart.disabled = busy;
+  record.restart.hidden = record.panel.dataset.state !== "error" || !record.restartRecommended || activeEngine !== "hy";
 }
 
 function updateTranslation(record, status, value, recovery = {}) {
@@ -2191,6 +2282,8 @@ function updateTranslation(record, status, value, recovery = {}) {
   record.translated.textContent = text;
   record.translated.hidden = !text;
   record.retry.hidden = status !== "error";
+  record.restartRecommended = recovery.restartRecommended === true;
+  updateTranslationButtons(record);
   renderReviewControls(record);
 }
 
@@ -2199,6 +2292,7 @@ function attachReviewControls(record, index, initial) {
   const retranslate = element("button", "translate-button", "重新翻译");
   const compare = element("button", "translate-button", "比较新旧译文");
   const previous = element("button", "translate-button", "查看旧译文");
+  const restart = makeRestartButton();
   const note = element("span", "translation-review-note");
   retranslate.dataset.retranslate = index;
   compare.dataset.compareTranslation = index;
@@ -2207,11 +2301,11 @@ function attachReviewControls(record, index, initial) {
   compare.setAttribute("aria-haspopup", "dialog");
   previous.setAttribute("aria-haspopup", "dialog");
   note.setAttribute("role", "status");
-  actions.append(retranslate, compare, previous, note);
+  actions.append(retranslate, compare, previous, restart, note);
   record.card.append(actions);
   record.review = {
     source: record.parent.querySelector(".original")?.textContent || "",
-    actions, retranslate, compare, previous, note,
+    actions, retranslate, compare, previous, restart, note,
   };
   resetReviewState(record, initial);
   retranslate.addEventListener("click", () => requestRetranslation(index));
@@ -2226,6 +2320,7 @@ function resetReviewState(record, saved) {
   record.review.status = record.review.candidate ? "ready" : "idle";
   record.review.pending = false;
   record.review.message = "";
+  record.review.restartRecommended = false;
   renderReviewControls(record);
 }
 
@@ -2240,18 +2335,20 @@ function renderReviewControls(record) {
     error: review.message || "重新翻译失败",
   };
   review.actions.hidden = !review.source || record.panel.dataset.state !== "done" || !record.translated.textContent;
-  review.retranslate.disabled = review.pending;
+  review.retranslate.disabled = review.pending || isHyRestarting();
   review.compare.hidden = !review.candidate;
   review.compare.disabled = review.pending;
   review.previous.hidden = !review.previousText;
   review.previous.disabled = review.pending;
+  review.restart.hidden = review.status !== "error" || !review.restartRecommended || activeEngine !== "hy";
+  review.restart.disabled = isHyRestarting();
   review.note.dataset.status = review.status;
   review.note.textContent = messages[review.status] || "";
   review.note.hidden = !review.note.textContent;
 }
 
 function requestRetranslation(index) {
-  if (!isRendered || awaitingEngineArticle || appLoading) return;
+  if (!isRendered || awaitingEngineArticle || appLoading || isHyRestarting()) return;
   const record = translationBlocks.get(index);
   const review = record?.review;
   if (!review?.source || review.pending || record.panel.dataset.state !== "done" || !record.translated.textContent) return;
@@ -2348,6 +2445,7 @@ function updateTranslationReview(record, payload) {
   review.candidate = typeof payload.candidate === "string" ? payload.candidate : "";
   review.previousText = typeof payload.previous === "string" ? payload.previous : "";
   review.message = typeof payload.text === "string" ? payload.text : "";
+  review.restartRecommended = payload.restartRecommended === true;
   if (typeof payload.current === "string" && payload.current && payload.current !== record.translated.textContent) {
     updateTranslation(record, "done", payload.current);
   } else {
@@ -2481,7 +2579,7 @@ function refreshArticleTranslations(payload) {
 }
 
 function getVisible() {
-  if (!isRendered || awaitingEngineArticle) return;
+  if (!isRendered || awaitingEngineArticle || isHyRestarting()) return;
   const viewport = readingViewport();
   const blocks = [];
   for (const [index, record] of translationBlocks) {
@@ -2565,7 +2663,7 @@ function renderStatus(payload) {
   if (typeof payload.loading !== "boolean") return;
   appLoading = payload.loading;
   engineSelect.disabled = appLoading || !engineReady;
-  translateAllTitles.disabled = appLoading;
+  updateHyControls();
   storageSettings.disabled = appLoading;
   for (const button of openButtons) button.disabled = appLoading;
   pane.setAttribute("aria-busy", String(appLoading));
@@ -2585,7 +2683,7 @@ for (const icon of brandIcons) {
   icon.addEventListener("load", () => { icon.hidden = false; });
 }
 
-const sharedMessages = new Set(["tabs", "engine", "appearance", "storage-location", "save-position", "empty", "branding"]);
+const sharedMessages = new Set(["tabs", "engine", "appearance", "storage-location", "save-position", "empty", "branding", "hy-service"]);
 
 window.readerReceive = function readerReceive(payload) {
   if (!payload || typeof payload !== "object") return;
@@ -2610,6 +2708,7 @@ window.readerReceive = function readerReceive(payload) {
       break;
     case "tabs": renderTabs(payload); break;
     case "branding": renderBranding(payload); break;
+    case "hy-service": renderHyServiceStatus(payload); break;
     case "storage-location": renderStorageLocation(payload); break;
     case "save-position":
       if (Number.isInteger(payload.request)) {

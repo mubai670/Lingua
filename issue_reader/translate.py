@@ -46,6 +46,8 @@ _HY_HOST = "127.0.0.1"
 _HY_PORT = 8089
 _HY_SERVICE = "hy-mt2.service"
 _HY_ALIAS = "hy-mt2-7b"
+_HY_RESTART_PROPERTIES = "LoadState,ActiveState,MainPID,InvocationID,ExecMainStartTimestampMonotonic,Job"
+_HY_RESTART_TIMEOUT = 90
 _HY_PROMPT = "将以下文本翻译为简体中文，注意只需要输出翻译后的结果，不要额外解释：\n\n"
 _HY_OUTPUT_LABEL = re.compile(r"^(?:简体中文译文|中文译文|译文|翻译)\s*[:：]\s*")
 _HY_ACRONYM = re.compile(r"[A-Z][A-Z0-9&./+-]{0,7}")
@@ -56,9 +58,10 @@ _HY_REPETITIVE_RUN = re.compile(r"(?P<char>\S)(?P=char){47,}|(?P<unit>[!-~]{2,4}
 class TranslationError(Exception):
     """A translation problem with a message suitable for the reader UI."""
 
-    def __init__(self, *args: object, retryable: bool = False):
+    def __init__(self, *args: object, retryable: bool = False, restart_recommended: bool = False):
         super().__init__(*args)
         self.retryable = retryable
+        self.restart_recommended = restart_recommended
 
 
 def _expand_currency_amount(match: re.Match[str]) -> str:
@@ -144,9 +147,9 @@ def translate(text: str, on_delta: Callable[[str], None] | None = None) -> str:
     return "\n".join(parts)
 
 
-def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
+def _check_cancelled(cancelled: Callable[[], bool] | None, message: str = "本次翻译已取消。") -> None:
     if cancelled is not None and cancelled():
-        raise TranslationError("本次翻译已取消。")
+        raise TranslationError(message)
 
 
 def _hy_health() -> bool:
@@ -174,15 +177,22 @@ def _hy_service(*args: str) -> subprocess.CompletedProcess[str]:
         raise TranslationError("无法连接本机 Hy-MT2 服务，请稍后重试。") from exc
 
 
+def _hy_service_state(properties: str) -> dict[str, str]:
+    result = _hy_service("show", f"--property={properties}")
+    state = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    if state.get("LoadState") == "not-found":
+        raise TranslationError("本机未找到 Hy-MT2 翻译服务。请先安装 hy-mt2.service 用户服务。")
+    if result.returncode or state.get("LoadState") != "loaded":
+        raise TranslationError("无法读取 Hy-MT2 服务状态。请检查本机用户服务配置后重试。")
+    return state
+
+
 def _ensure_hy_ready(cancelled: Callable[[], bool] | None) -> None:
     _check_cancelled(cancelled)
     if _hy_health():
         return
 
-    service_state = _hy_service("show", "--property=LoadState,ActiveState")
-    state = dict(line.split("=", 1) for line in service_state.stdout.splitlines() if "=" in line)
-    if service_state.returncode or state.get("LoadState") != "loaded":
-        raise TranslationError("本机未找到 Hy-MT2 翻译服务。")
+    state = _hy_service_state("LoadState,ActiveState")
     _check_cancelled(cancelled)
     if state.get("ActiveState") == "inactive":
         if _hy_service("start", "--no-block").returncode:
@@ -199,6 +209,55 @@ def _ensure_hy_ready(cancelled: Callable[[], bool] | None) -> None:
             return
         time.sleep(0.25)
     raise TranslationError("Hy-MT2 模型加载超时，请稍后重试。", retryable=True)
+
+
+def _hy_invocation(state: dict[str, str]) -> tuple[str, str, str]:
+    return (
+        state.get("MainPID", ""),
+        state.get("InvocationID", ""),
+        state.get("ExecMainStartTimestampMonotonic", ""),
+    )
+
+
+def restart_hy(cancelled: Callable[[], bool] | None = None) -> None:
+    """Restart the installed user service and wait for a new active, healthy process."""
+    _check_cancelled(cancelled, "已取消重启 Hy-MT2 服务。")
+    before = _hy_service_state(_HY_RESTART_PROPERTIES)
+    old_pid, old_invocation, old_started = _hy_invocation(before)
+    _check_cancelled(cancelled, "已取消重启 Hy-MT2 服务。")
+    if _hy_service("restart", "--no-block").returncode:
+        raise TranslationError("无法重启 Hy-MT2 服务。请检查本机服务状态后重试。")
+
+    deadline = time.monotonic() + _HY_RESTART_TIMEOUT
+    while time.monotonic() < deadline:
+        _check_cancelled(cancelled, "已取消等待 Hy-MT2 服务重启。")
+        state = _hy_service_state(_HY_RESTART_PROPERTIES)
+        active = state.get("ActiveState")
+        job_pending = state.get("Job") not in {None, "", "0"}
+        if active == "failed" and not job_pending:
+            raise TranslationError("Hy-MT2 服务重启失败。请检查本机服务日志后重试。")
+
+        current = _hy_invocation(state)
+        pid, invocation, started = current
+        new_invocation = (
+            (old_pid.isdecimal() and pid != old_pid)
+            or (old_invocation and invocation and invocation != old_invocation)
+            or (started.isdecimal() and old_started.isdecimal() and int(started) > int(old_started))
+        )
+        # The previous process may still serve /health while systemd is stopping it.
+        if active == "active" and not job_pending and pid.isdecimal() and int(pid) > 0 and new_invocation:
+            if _hy_health():
+                _check_cancelled(cancelled, "已取消等待 Hy-MT2 服务重启。")
+                ready = _hy_service_state(_HY_RESTART_PROPERTIES)
+                if (
+                    ready.get("ActiveState") == "active"
+                    and ready.get("Job") in {None, "", "0"}
+                    and _hy_invocation(ready) == current
+                ):
+                    _check_cancelled(cancelled, "已取消等待 Hy-MT2 服务重启。")
+                    return
+        time.sleep(0.25)
+    raise TranslationError("等待 Hy-MT2 服务重启超时。请检查本机服务状态和日志后重试。")
 
 
 def translate_hy(
@@ -275,7 +334,10 @@ def translate_hy(
                         if fragment:
                             raw += fragment
                             if any(run[0] not in source_compact for run in _HY_REPETITIVE_RUN.finditer(raw)):
-                                raise TranslationError("Hy-MT2 返回了异常的重复内容。请重启本地翻译服务后重试。")
+                                raise TranslationError(
+                                    "Hy-MT2 返回了异常的重复内容。请重启本地翻译服务后重试。",
+                                    restart_recommended=True,
+                                )
                         finish_reason = choice.get("finish_reason")
                         if finish_reason == "length":
                             if short_title:

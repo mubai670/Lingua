@@ -8,12 +8,12 @@ Lingua 是一款 Linux 桌面 EPUB 阅读器，面向希望边读英文原文、
 
 ## 下载 `.deb` 预发行版
 
-**v0.1.0-beta.2** 通过 GitHub Releases 分发。下载 `lingua-reader_0.1.0-beta2_all.deb` 和 `SHA256SUMS` 到同一目录。测试环境为 Ubuntu 22.04 amd64、WebKitGTK 4.0。[发布页和下载](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.2)
+**v0.1.0-beta.3** 通过 GitHub Releases 分发。下载 `lingua-reader_0.1.0-beta3_all.deb` 和 `SHA256SUMS` 到同一目录。测试环境为 Ubuntu 22.04 amd64、WebKitGTK 4.0。[发布页和下载](https://github.com/mubai670/Lingua/releases/tag/v0.1.0-beta.3)
 
 如果之前通过源码安装过 Lingua，请先按指南卸载原有用户级程序，保留阅读数据和模型。[`.deb` 安装与切换指南](docs/deb-release.md)
 
 ```sh
-sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0-beta2_all.deb
+sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0-beta3_all.deb
 ```
 
 安装成功后，从桌面应用菜单启动 **Lingua**，或运行 `/usr/bin/lingua`。翻译模型需另行配置。[翻译引擎配置](docs/translation-engines.md)
@@ -56,6 +56,7 @@ sha256sum --strict --check SHA256SUMS && sudo apt install ./lingua-reader_0.1.0-
 - **双语目录。** 栏目和文章可显示双语标题。栏目可逐个或全部展开、折叠，文章中文标题出现在原文下方。**翻译全部标题**任务可取消和重试，已完成的译文会保留。
 - **逐段翻译。** 开启**自动翻译**时，阅读到的段落会进入翻译队列。也可点段落旁的**译成中文**手动翻译。默认引擎是 Hy‑MT2 7B，也可切换到 Argos。
 - **失败恢复。** 当前可见正文遇到连接中断、超时等临时错误时，自动翻译最多再尝试两次，间隔为 5 秒、15 秒。重新关闭再开启**自动翻译**可重新尝试失败的标题、副标题和段落。模型输出长串重复字符时会提前停止并提示重启服务。
+- **一键重启模型。** 选择 Hy‑MT2 后，点顶部的**重启 Hy‑MT2**，软件会在后台重启本机模型服务，等待就绪，并按当前自动翻译设置继续阅读。异常重复输出提示旁也有重启入口。只有你点击才会重启。
 - **重新翻译与版本选择。** 已译段落可以重译。新译文生成后，可以打开对比窗口，决定采用新版还是保留当前译文。采用新译文后，可查看和恢复上一版。结果一致时，界面会提示。
 - **单栏滚动、双栏分页和缩放。** 正文支持单栏连续滚动与双栏分页。可拖动分隔线调整目录宽度，分别调整目录字号、正文缩放和封面缩放。目录宽度、字号、正文版式与缩放会记住。
 
@@ -100,7 +101,7 @@ python3 scripts/install.py --uninstall
 
 **打开书后没有译文？** 阅读器与模型分开安装。先完成[引擎配置](docs/translation-engines.md)，再选择对应引擎。已有缓存可以直接阅读，尚未翻译的部分需要模型可用。
 
-**服务在运行，却一直翻译失败？** 健康检查只能确认服务可连接。若提示模型输出异常的重复内容，请执行 `systemctl --user restart hy-mt2.service`，待模型就绪后点段落的**重试**，或关闭再开启**自动翻译**。已保存译文会保留。[失败恢复与排查](docs/translation-engines.md#失败恢复与排查)
+**服务在运行，却一直翻译失败？** 健康检查只能确认服务可连接。若提示模型输出异常的重复内容，请点顶部的**重启 Hy‑MT2**，或错误提示旁的重启按钮。待显示就绪后，已开启的自动翻译会继续；关闭自动翻译时仍可手动点段落翻译。已保存译文会保留。[失败恢复与排查](docs/translation-engines.md#失败恢复与排查)
 
 **为什么关闭自动翻译后，模型仍可能启动？** 该开关控制正文自动翻译。未缓存的新栏目名仍会请求翻译；点击翻译或重新翻译也会调用引擎。关闭 Lingua 后，独立的 Hy-MT2 服务会继续运行，可用 `systemctl --user stop hy-mt2.service` 停止。
 
@@ -130,11 +131,12 @@ tests/                       使用临时文件的自动化测试
 /usr/bin/python3 -m compileall -q issue_reader scripts tests
 ```
 
-测试使用自行生成的 EPUB 和临时 SQLite 数据库，不需要下载翻译模型。图形回归测试还可在独立显示和会话中运行，覆盖真实 GTK/WebKit 界面的失败恢复与有限重试，翻译引擎使用模拟实现：
+测试使用自行生成的 EPUB 和临时 SQLite 数据库，不需要下载翻译模型。图形回归测试还可在独立显示和会话中运行，覆盖真实 GTK/WebKit 界面的失败恢复、有限重试与手动模型重启；翻译引擎和服务重启均使用模拟实现：
 
 ```sh
 sudo apt install xvfb xauth
 dbus-run-session -- xvfb-run -a /usr/bin/python3 -B tests/gui_translation_recovery.py --isolated-display
+dbus-run-session -- xvfb-run -a /usr/bin/python3 -B tests/gui_hy_restart.py --isolated-display
 ```
 
 仓库还附带 [GitHub Actions 配置示例](examples/github-actions.yml)，可复制到 `.github/workflows/checks.yml` 启用持续集成；它会检查 Python 语法、GTK/WebKit 导入及单元测试。通过 OAuth 或个人访问令牌提交工作流文件时，GitHub 还要求相应的工作流写入权限。若遇到问题，欢迎通过 [Issues](https://github.com/mubai670/Lingua/issues) 提供系统版本、复现步骤和错误信息。
